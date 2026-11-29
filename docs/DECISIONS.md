@@ -59,3 +59,15 @@ Format: context → decision → consequences. Status values: Proposed, Accepted
 
 ### ADR-014 IDs: UUIDv7
 **Why:** Non-enumerable like UUIDv4 but time-ordered for index locality. Generated app-side.
+
+### ADR-015 RustFS replaces MinIO for local S3-compatible storage (Phase 1)
+**Context:** MinIO stopped publishing community Docker images (the `minio/minio` Docker Hub repository returns no tags as of 2026-11).
+**Decision:** Development uses `rustfs/rustfs` (Apache-2.0, S3-compatible, actively released; pinned `1.0.7`). Application code talks only the S3 API through `ObjectStorage`, so production can use R2/B2/S3 unchanged.
+**Consequence:** Bucket creation in dev is done by `python -m app.scripts.ensure_bucket` (run by the `migrate` service; refuses to run in production).
+
+### ADR-016 Uvicorn's process manager instead of Gunicorn (Phase 1)
+**Decision:** Production runs `uvicorn --workers N` (Uvicorn's built-in supervisor) rather than Gunicorn + `uvicorn.workers`, which is deprecated.
+**Consequence:** One fewer dependency. Worker count via `WEB_CONCURRENCY`.
+
+### ADR-017 PostgreSQL 17 (Phase 1)
+**Decision:** Pin `postgres:17-alpine` (the docs said 16+). Nothing depends on 17-only features yet.

@@ -46,12 +46,12 @@ flowchart LR
 |---|---|---|
 | `nginx` | Nginx | TLS termination, routes `/api` + `/ws` → api, everything else → web; security headers; request-size limits; basic rate limiting |
 | `web` | Next.js (App Router, standalone output) | UI for all four surfaces, PWA service worker |
-| `api` | FastAPI on Uvicorn (Gunicorn process manager in prod) | REST API, WebSockets, webhooks, device ingestion |
+| `api` | FastAPI on Uvicorn (`--workers` in prod, ADR-016) | REST API, WebSockets, webhooks, device ingestion |
 | `worker` | Celery | Async jobs: notifications, AI generation, attendance processing, reports, exports |
 | `beat` | Celery beat | Schedules: renewal reminders, subscription lifecycle, daily summaries, retention purges |
-| `postgres` | PostgreSQL 16+ | System of record; Row-Level Security for tenant isolation |
+| `postgres` | PostgreSQL 17 | System of record; Row-Level Security for tenant isolation |
 | `redis` | Redis 7 | Celery broker/results, cache (entitlements, permissions), rate-limit counters, WS pub/sub |
-| `minio` (dev) / external S3 (prod) | S3-compatible | Private media/doc storage via presigned URLs |
+| `storage`: RustFS (dev, ADR-015) / external S3 (prod) | S3-compatible | Private media/doc storage via presigned URLs |
 
 Everything runs under one Docker Compose file per environment on a single Hostinger KVM VPS initially. The modular monolith can later be split by moving a module behind its own process: module boundaries (section 4) are drawn so that's possible, but it's not planned.
 
@@ -230,7 +230,7 @@ Every external system sits behind an interface in `app/integrations/<kind>/base.
 | Email | `EmailSender` | SMTP (any provider) | |
 | WhatsApp | `WhatsAppClient` | Meta WhatsApp Cloud API | Official API only; templates + opt-in respected |
 | Push | `PushSender` | Web Push (VAPID) | iOS needs an installed PWA (16.4+) |
-| Storage | `ObjectStorage` | S3 API (MinIO dev; R2/B2/S3 prod) | |
+| Storage | `ObjectStorage` | S3 API (RustFS dev; R2/B2/S3 prod) | |
 | Biometric | `BiometricAdapter` | Chosen after device survey (ZKTeco/eSSL ADMS push is the leading candidate) | No universal-compatibility claim |
 
 ## 10. Biometric attendance architecture
@@ -307,7 +307,7 @@ Internet ─► Nginx (443, Let's Encrypt/certbot, HTTP→HTTPS, HSTS)
               ├─ /           → web:3000
               ├─ /api, /ws   → api:8000
               └─ /iclock/*   → api:8000  (only if ADMS devices need their fixed path; isolated rate limits)
-Private Docker network: api, worker, beat, postgres, redis, (minio)
+Private Docker network: api, worker, beat, postgres, redis
 Postgres/Redis: no public ports. UFW: 22 (key-only SSH), 80, 443.
 Backups: nightly pg_dump (+ WAL archiving later) → encrypted → off-site S3 bucket; restore drill documented.
 CI/CD: GitHub Actions → lint/type/test → build images → push to GHCR → SSH deploy (compose pull + migrate + up).

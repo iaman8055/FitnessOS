@@ -1,13 +1,13 @@
 # FitnessOS — Development Roadmap
 
-Status: **Phase 0 complete (documentation), awaiting approval to start Phase 1.**
+Status: **Phase 1 complete (2026-11-29). Next: Phase 2, authentication & authorization.**
 
 ## 1. Phase checklist
 
 | Phase | Title | Status |
 |---|---|---|
-| 0 | Planning & architecture | 🟡 Delivered, awaiting approval |
-| 1 | Project initialization | ⬜ |
+| 0 | Planning & architecture | ✅ Approved 2026-11-29 (open questions Q1–Q9 on defaults) |
+| 1 | Project initialization | ✅ Complete 2026-11-29 |
 | 2 | Authentication & authorization | ⬜ |
 | 3 | Platform admin & tenant management | ⬜ |
 | 4 | SaaS subscriptions & entitlements | ⬜ |
@@ -47,7 +47,7 @@ The master prompt's order is kept. A few cross-phase dependencies are handled ex
 
 | Phase | Key deliverables | Exit criteria (abridged) |
 |---|---|---|
-| **1** | Monorepo; FastAPI app factory, settings, structlog, error envelope, health endpoints; async SQLAlchemy + Alembic baseline (DB roles, RLS helper); Redis client; Celery app + test task; Next.js shell with tokens, fonts, 4 layouts (empty states), API client + OpenAPI typegen; Docker Compose (postgres, redis, minio, api, worker, beat, web, nginx); `.env.example`; Makefile/scripts; CI skeleton | `docker compose up` brings all services to healthy; `/health/ready` checks DB+Redis+storage; frontend renders layouts; pytest + vitest + one Playwright smoke test pass |
+| **1** | Monorepo; FastAPI app factory, settings, structlog, error envelope, health endpoints; async SQLAlchemy + Alembic baseline (DB roles, RLS helper); Redis client; Celery app + test task; Next.js shell with tokens, fonts, 4 layouts (empty states), API client + OpenAPI typegen; Docker Compose (postgres, redis, storage (RustFS), api, worker, beat, web, nginx); `.env.example`; dev scripts (PowerShell + Bash); CI skeleton | `docker compose up` brings all services to healthy; `/health/ready` checks DB+Redis+storage; frontend renders layouts; pytest + vitest + one Playwright smoke test pass |
 | **2** | users, gyms (minimal), gym_users, roles, permissions, refresh tokens, invitations, password reset, audit log; login/refresh/logout/switch-tenant; permission engine; request context; RLS session hook; login UI + route guarding | Auth flows tested; refresh reuse revokes family; cross-tenant attempts return 404 at both app and RLS level; permission matrix test green |
 | **3** | Platform dashboard (real counts), gym CRUD + onboarding (create owner + invite), branches, tenant settings, suspension/reactivation enforcement, support sessions, files module (logo upload) | Suspended gym blocks member/trainer login & writes; isolation tests for branches/files |
 | **4** | Features catalog, SaaS plans + prices + features editor, gym subscriptions, trials, lifecycle job, overrides, platform invoices/payments (manual), entitlement + limit guards, owner "My plan & usage" page | Disabling a feature in a plan blocks its API with `FEATURE_NOT_IN_PLAN`; member limit blocks create at the limit; trial expiry transitions verified by time-travel tests |
@@ -125,11 +125,11 @@ After Phase 6, phases 11 (hardware-dependent) and 14 (Meta-account-dependent) co
 Detected on this machine (2026-11-29): Docker 29.8 ✅, Node 24.16 ✅ (npm 8.9 is old, so pnpm via Corepack is planned), Python 3.13 / 3.14 ✅, Git 2.36 ✅, Redis 5 (native) — not used, Compose runs Redis 7. `psql` not installed (not required; use `docker compose exec postgres psql`).
 
 Phase 1 will provide:
-1. `docker compose up -d` → postgres 16, redis 7, minio, api (hot reload), worker, beat, web (hot reload), nginx at `http://localhost:8080`.
+1. `docker compose up -d` → postgres 17, redis 8, RustFS, migrate (one-shot), api, worker, beat, web, nginx at `http://localhost:8080`. Hot reload runs on the host (`dev api` / `dev web`) against `dev infra`.
 2. Backend local option: `uv sync` → `uv run uvicorn app.main:app --reload` against Compose DB/Redis.
 3. Frontend local option: `corepack enable && pnpm install && pnpm dev`.
 4. `make` (or `scripts/*.ps1` + `scripts/*.sh` for Windows/Unix): `up`, `down`, `migrate`, `revision`, `test`, `lint`, `typegen`, `seed-demo`, `e2e`.
-5. Pre-commit: ruff, ruff-format, mypy, eslint, prettier, gitleaks.
+5. Pre-commit hooks (ruff, eslint, gitleaks): deferred, CI runs the same checks.
 6. CI (GitHub Actions): backend lint/type/test with Postgres+Redis services, frontend lint/type/test/build, Playwright smoke.
 
 ## 7. Open questions for approval
@@ -141,7 +141,7 @@ Phase 1 will provide:
 | Q3 | SaaS billing provider (Razorpay, Stripe, Cashfree, manual only)? | Manual billing records + provider interface; Razorpay adapter when confirmed |
 | Q4 | Staff roles beyond Owner/Trainer (Manager, Front Desk)? | Yes: templates for Manager + Front Desk, custom roles behind an entitlement |
 | Q5 | Gym owner self-signup with trial, or platform-admin-created gyms only? | Both, self-signup toggle in platform settings (off by default) |
-| Q6 | Production object storage (MinIO on VPS vs Cloudflare R2 / Backblaze B2)? | R2 or B2 (off-box durability); MinIO in dev |
+| Q6 | Production object storage (self-hosted on VPS vs Cloudflare R2 / Backblaze B2)? | R2 or B2 (off-box durability); RustFS in dev (ADR-015) |
 | Q7 | Domain(s)? Single app domain vs per-gym subdomains? | Single domain (`app.<domain>`); per-gym subdomain/branding later |
 | Q8 | Accept the stack additions: TanStack Query, Serwist, structlog, uv, pnpm, Vitest? | Yes (see DECISIONS.md) |
 | Q9 | GitHub repository for CI/CD? | Local git only until you provide a remote |

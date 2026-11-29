@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:8-alpine
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 3s --health-retries 20
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      FOS_DB_NAME: fitnessos
+      FOS_DB_OWNER_PASSWORD: ci-owner
+      FOS_DB_APP_PASSWORD: ci-app
+      FOS_DB_PLATFORM_PASSWORD: ci-platform
+      ENVIRONMENT: test
+      DATABASE_URL: postgresql+asyncpg://fitnessos_app:ci-app@localhost:5432/fitnessos
+      DATABASE_MIGRATION_URL: postgresql+asyncpg://fitnessos_owner:ci-owner@localhost:5432/fitnessos
+      REDIS_URL: redis://localhost:6379/0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.9.16"
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run mypy app tests
+      - name: Unit tests (no infrastructure)
+        run: uv run pytest -q tests/unit
+        env:
+          # unit tests must not touch real services
+          DATABASE_URL: postgresql+asyncpg://nobody:nopass@127.0.0.1:1/none
+          REDIS_URL: redis://127.0.0.1:1/0
+      - name: Bootstrap database roles
+        run: bash ../infra/postgres/init/01-roles.sh
+      - name: Migrations up, down, up
+        run: uv run alembic upgrade head && uv run alembic downgrade base && uv run alembic upgrade head
+      - name: OpenAPI schema is committed and current
+        run: uv run python -m app.scripts.export_openapi openapi.json && git diff --exit-code openapi.json
+      # Integration tests need object storage + a worker; they run against the Compose stack
+      # (scripts/dev.* test-integration). A compose-based CI job is added in Phase 19.
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      COREPACK_ENABLE_DOWNLOAD_PROMPT: "0"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typegen && git diff --exit-code lib/api/generated/schema.d.ts
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
