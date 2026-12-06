@@ -1,0 +1,24 @@
+# FitnessOS agent configuration. Keep this file readable only by the service account:
+# it contains the agent token (shown once when the agent is created in FitnessOS).
+
+server_url = "https://your-fitnessos-domain"
+token = "fosa_..."
+data_dir = "./data"          # SQLite buffer + logs
+poll_seconds = 30
+heartbeat_seconds = 60
+
+# One block per device registered in FitnessOS with connection "Local agent".
+# device_id is shown on the device page in FitnessOS.
+
+[[devices]]
+device_id = "00000000-0000-0000-0000-000000000000"
+source = "zk_tcp"            # ZKTeco/eSSL TCP (needs: pip install "fos-agent[zk]")
+host = "192.168.1.201"
+port = 4370
+password = 0
+
+[[devices]]
+device_id = "00000000-0000-0000-0000-000000000001"
+source = "csv_folder"        # any device/software that exports attendance logs as CSV
+folder = "C:/AttendanceExports"
+# Columns: user_ref, timestamp (YYYY-MM-DD HH:MM:SS, device local time), direction (in/out, optional)

@@ -6,11 +6,9 @@ from alembic import context
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import create_async_engine
 
+import app.database.models  # noqa: F401  (registers every model on Base.metadata)
 from app.core.config import get_settings
 from app.database.base import Base
-
-# Model modules are imported here as they are introduced so autogenerate sees them.
-# (Phase 1 has no ORM models yet.)
 
 config = context.config
 target_metadata = Base.metadata

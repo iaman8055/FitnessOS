@@ -6,7 +6,9 @@ import { resolveSection, SURFACES, type Surface } from "@/config/navigation";
 
 /** Every surface route that exists in the navigation, pre-rendered at build time. */
 export function sectionParams(surface: Surface): { section: string[] }[] {
-  return SURFACES[surface].items.map((item) => ({ section: item.slug ? item.slug.split("/") : [] }));
+  return SURFACES[surface].items
+    .filter((item) => !item.built)
+    .map((item) => ({ section: item.slug ? item.slug.split("/") : [] }));
 }
 
 export function sectionMetadata(surface: Surface, segments: string[] | undefined): Metadata {

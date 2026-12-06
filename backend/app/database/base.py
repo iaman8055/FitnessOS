@@ -3,7 +3,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, MetaData, func
+from sqlalchemy import DateTime, ForeignKey, MetaData, func
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -36,13 +36,22 @@ class TimestampMixin:
     )
 
 
+class CreatedAtMixin:
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
 class SoftDeleteMixin:
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class TenantMixin:
-    """Marks a table as tenant-owned. Every such table must get RLS (see database/rls.py)."""
+    """Marks a table as tenant-owned. Every such table must get RLS (see database/rls.py);
+    tests/security/test_rls_coverage.py fails if one is missing."""
 
     __tenant_scoped__ = True
 
-    gym_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False, index=True)
+    gym_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("gyms.id", ondelete="RESTRICT"), nullable=False, index=True
+    )

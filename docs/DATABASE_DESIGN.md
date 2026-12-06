@@ -155,12 +155,14 @@ Outstanding balance = `amount_due − Σ allocations (non-void)`. Computed in qu
 | `raw_attendance_events` | T | **Append-only, range-partitioned by month on `received_at`**: `device_id`, `device_user_ref`, `punched_at`, `direction NULL`, `verify_mode`, `payload jsonb`, `processed_at`, `processing_status (pending/processed/duplicate/unmapped/invalid)`; `UNIQUE (gym_id, device_id, device_user_ref, punched_at, received_at month)` for idempotency |
 | `attendance_records` | T | Processed visits: `member_id`, `branch_id`, `check_in_at`, `check_out_at NULL`, `source_event_ids uuid[]`, `local_date`; index `(gym_id, branch_id, check_in_at)` |
 | `device_sync_logs` | T | `device_id/agent_id`, `started_at`, `finished_at`, `events_received`, `status`, `error` |
-| `attendance_daily_summaries` | T | `(gym_id, branch_id, local_date)`: totals, unique members |
-| `attendance_hourly_stats` | T | `(gym_id, branch_id, local_date, hour)`: check-ins (+ estimated present when in/out absent) for peak-hour analytics |
+| `attendance_daily_stats` | T | Built in Phase 12 (ADR-036). `(gym_id, branch_id, local_date)`: check-ins, unique members, visits with check-out, measured minutes; rebuilt from `attendance_records` |
+| `attendance_hourly_stats` | T | `(gym_id, branch_id, local_date, hour)`: check-ins, unique members, `present_est` (visits overlapping the hour; assumed visit length when there is no check-out), `present_measured`; rebuilt from `attendance_records` |
 
 Retention: raw events kept for `gyms.settings.raw_event_retention_days` (default 180). Monthly partitions make purges cheap (`DROP PARTITION`).
 
 ### 3.9 Community, events, competitions (Phase 13)
+
+As built (ADR-037): `community_posts` kinds are announcement/trainer_post/achievement/event/competition with `ref_type/ref_id` for system posts; reactions and comments reference `gym_user_id`; reports live in `content_reports`; `competitions.metric` is attendance_days/workout_sessions/manual with `aggregation`; scores are computed, not stored on participants; `achievements` use `approval_status` + `consent_at` + `withdrawn_at`; `member_privacy_settings` holds `show_birthday` (default false) and `show_in_leaderboards` (default true); `birthday_greetings` is deferred to Phase 15.
 
 | Table | Scope | Purpose |
 |---|---|---|
@@ -179,6 +181,8 @@ Retention: raw events kept for `gyms.settings.raw_event_retention_days` (default
 
 ### 3.10 Leads & WhatsApp (Phase 14)
 
+As built (ADR-038, migration `0014`): `leads` adds `interested_plan_id`, `next_followup_at` (earliest open follow-up), `last_contacted_at`, `visit_at`, `converted_at`, `whatsapp_opt_out_at`, and a check that `status = 'converted'` iff `converted_member_id` is set. `lead_followups` adds `note`, `done_by` and `cancelled_at` (partial index on open follow-ups). `lead_activities` is `(lead_id, kind, body, data jsonb, actor_user_id)`. `whatsapp_accounts` is one row per gym (`UNIQUE (gym_id)`; `access_token_enc` is Fernet ciphertext, `token_hint` is the last 4 characters). `phone_number_id` is indexed rather than unique, because live routing uniqueness lives in the global `integration_credentials` table (new kind `whatsapp_phone`, key `wa:<phone_number_id>`). `whatsapp_templates` has `UNIQUE (gym_id, name, language)`, plus `body` and `param_count`. `whatsapp_conversations` has `UNIQUE (gym_id, contact_phone)`, `unread_count`, `last_message_preview` and `opted_out_at`. `whatsapp_messages` has a partial `UNIQUE (gym_id, wamid)`, statuses received/queued/sent/delivered/read/failed, and `template_name`. All tenant tables use FORCE RLS.
+
 | Table | Scope | Purpose |
 |---|---|---|
 | `leads` | T | `name`, `phone`, `email`, `source`, `interest`, `preferred_duration`, `branch_id`, `assigned_to`, `status (new/contacted/visit_scheduled/interested/follow_up/converted/lost)`, `lost_reason`, `converted_member_id`, `whatsapp_opt_in_at` |
@@ -190,6 +194,8 @@ Retention: raw events kept for `gyms.settings.raw_event_retention_days` (default
 
 ### 3.11 Notifications, files, outbox (Phase 6 minimal → 15)
 
+As built (ADR-039, migration `0015`): `notification_preferences` has `UNIQUE (gym_id, user_id, type, channel)` and covers external channels only (in-app is always on). `notification_deliveries` has `UNIQUE (gym_id, notification_id, channel)`, statuses queued/sending/sent/delivered/read/failed/skipped, `next_attempt_at`, `claimed_at`, a masked `recipient`, and a partial index on queued rows by `next_attempt_at`. `push_subscriptions` is unique on `(gym_id, endpoint_hash)` (SHA-256 of the endpoint) and has `last_success_at`. `message_templates` has `UNIQUE (gym_id, type, channel)`, `enabled`, `subject`, `body`, and for WhatsApp `wa_template_name`, `wa_language` and `wa_params` (catalog variable per `{{n}}`). `notices.notified_at` and `lead_followups.notified_at` record scheduler runs. All new tables use FORCE RLS. `outbox_events` was not needed: deliveries are their own outbox.
+
 | Table | Scope | Purpose |
 |---|---|---|
 | `notifications` | T | In-app: `user_id`, `type`, `title`, `body`, `data jsonb`, `read_at` |
@@ -199,7 +205,9 @@ Retention: raw events kept for `gyms.settings.raw_event_retention_days` (default
 | `message_templates` | T | Gym-editable templates per type/channel |
 | `files` | T | `owner_type`, `owner_id`, `object_key`, `content_type`, `size`, `checksum`, `uploaded_by`, `status (pending/ready)`, `visibility` |
 | `outbox_events` | T* | `gym_id`, `event_type`, `payload`, `created_at`, `claimed_at`, `processed_at`, `attempts` |
-| `report_exports` | T | `report_key`, `params`, `status`, `file_id`, `requested_by`, `expires_at` |
+| `report_exports` | T* | `scope (gym/platform)`, `report_key`, `format (csv/pdf)`, `params jsonb`, `sort`, `branch_scope`, `status (queued/running/ready/failed/expired)`, `row_count`, `object_key`, `size_bytes`, `error`, `requested_by`, `expires_at`. As built (ADR-040, migration `0016`): `gym_id` is NULL for platform exports (check `(scope = 'gym') = (gym_id IS NOT NULL)`), so the tenant policy never matches them; files live in object storage, not `files`. |
+
+Phase 17 (ADR-041) adds no tables or migration. The member offline copy is client-side only (localStorage); the server stores nothing new.
 
 ## 4. ERD (core relationships)
 

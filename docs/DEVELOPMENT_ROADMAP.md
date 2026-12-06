@@ -1,6 +1,6 @@
 # FitnessOS — Development Roadmap
 
-Status: **Phase 1 complete (2026-11-29). Next: Phase 2, authentication & authorization.**
+Status: **Phase 17 implemented (2026-12-11; automated tests and device checks deferred by request, see KNOWN_ISSUES KI-7; limits in KI-32). Next: Phase 18, Testing & hardening.**
 
 ## 1. Phase checklist
 
@@ -8,22 +8,22 @@ Status: **Phase 1 complete (2026-11-29). Next: Phase 2, authentication & authori
 |---|---|---|
 | 0 | Planning & architecture | ✅ Approved 2026-11-29 (open questions Q1–Q9 on defaults) |
 | 1 | Project initialization | ✅ Complete 2026-11-29 |
-| 2 | Authentication & authorization | ⬜ |
-| 3 | Platform admin & tenant management | ⬜ |
-| 4 | SaaS subscriptions & entitlements | ⬜ |
-| 5 | Gym owner dashboard & gym management | ⬜ |
-| 6 | Members, memberships & payments | ⬜ |
-| 7 | Trainer management | ⬜ |
-| 8 | Workout management | ⬜ |
-| 9 | Nutrition, BMI & body metrics | ⬜ |
-| 10 | AI fitness & nutrition personalization | ⬜ |
-| 11 | Biometric attendance | ⬜ |
-| 12 | Peak-hour analytics | ⬜ |
-| 13 | Community, events, competitions, Wall of Fame | ⬜ |
-| 14 | WhatsApp leads & CRM | ⬜ |
-| 15 | Notifications | ⬜ |
-| 16 | Reporting & analytics | ⬜ |
-| 17 | Member PWA | ⬜ |
+| 2 | Authentication & authorization | 🟡 Implemented 2026-11-29, tests deferred (KI-7) |
+| 3 | Platform admin & tenant management | 🟡 Implemented 2026-11-29, tests deferred (KI-7) |
+| 4 | SaaS subscriptions & entitlements | 🟡 Implemented 2026-11-30, tests deferred (KI-7) |
+| 5 | Gym owner dashboard & gym management | 🟡 Implemented 2026-11-30, tests deferred (KI-7) |
+| 6 | Members, memberships & payments | 🟡 Implemented 2026-11-30, tests deferred (KI-7) |
+| 7 | Trainer management | 🟡 Implemented 2026-11-30, tests deferred (KI-7) |
+| 8 | Workout management | 🟡 Implemented 2026-12-05, tests deferred (KI-7) |
+| 9 | Nutrition, BMI & body metrics | 🟡 Implemented 2026-12-05, tests deferred (KI-7) |
+| 10 | AI fitness & nutrition personalization | 🟡 Implemented 2026-12-06, tests and live Gemini smoke test deferred (KI-7, KI-25) |
+| 11 | Biometric attendance | 🟡 Implemented 2026-12-06; tests deferred (KI-7); hardware validation pending (KI-26) |
+| 12 | Peak-hour analytics | 🟡 Implemented 2026-12-07, tests deferred (KI-7) |
+| 13 | Community, events, competitions, Wall of Fame | 🟡 Implemented 2026-12-07, tests deferred (KI-7) |
+| 14 | WhatsApp leads & CRM | 🟡 Implemented 2026-12-08; tests deferred (KI-7); live WhatsApp validation pending (KI-29) |
+| 15 | Notifications | 🟡 Implemented 2026-12-09; tests deferred (KI-7); limits in KI-30 |
+| 16 | Reporting & analytics | 🟡 Implemented 2026-12-10; tests deferred (KI-7, incl. the totals cross-check); limits in KI-31 |
+| 17 | Member PWA | 🟡 Implemented 2026-12-11; Lighthouse and device install checks deferred (KI-7); limits in KI-32 |
 | 18 | Testing & security hardening | ⬜ |
 | 19 | Production deployment | ⬜ |
 | 20 | Final documentation & handover | ⬜ |

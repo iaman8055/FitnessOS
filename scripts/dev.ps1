@@ -28,6 +28,12 @@ switch ($Command) {
         $msg = Read-Host "Migration message"
         Invoke-Step docker @("compose", "run", "--rm", "migrate", "alembic", "revision", "--autogenerate", "-m", $msg)
     }
+    "seed-demo" { Invoke-Step docker @("compose", "run", "--rm", "migrate", "python", "-m", "app.scripts.seed_demo") }
+    "create-admin" {
+        $email = Read-Host "Admin email"
+        $name = Read-Host "Admin full name"
+        Invoke-Step docker @("compose", "run", "--rm", "-it", "migrate", "python", "-m", "app.scripts.create_platform_admin", "--email", $email, "--name", $name)
+    }
     "api"     { Push-Location backend; Invoke-Step uv @("run", "uvicorn", "app.main:app", "--reload", "--port", "8000"); Pop-Location }
     "web"     { Push-Location frontend; Invoke-Step corepack @("pnpm", "dev"); Pop-Location }
     "lint" {
@@ -61,6 +67,8 @@ FitnessOS dev commands:
   infra             only postgres, redis, storage (+ migrations) for host-side development
   api | web         run API (port 8000) / Next.js (port 3000) on the host with hot reload
   migrate           apply migrations          revision   autogenerate a migration
+  seed-demo         demo gyms + one account per role (dev only)
+  create-admin      create/promote a platform admin (prompts for email, name, password)
   lint | test       all linters / unit tests  test-integration  backend tests against the stack
   e2e               Playwright against the stack
   typegen           export OpenAPI and regenerate frontend API types

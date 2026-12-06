@@ -13,7 +13,9 @@ type ErrorStateProps = {
 
 export function ErrorState({ error, title = "Something went wrong", onRetry }: ErrorStateProps) {
   const apiError = error instanceof ApiError ? error : null;
-  const message = apiError?.detail ?? "We couldn't load this. Check your connection and try again.";
+  const message = apiError?.isFeatureLocked
+    ? `${apiError.detail} Ask the gym owner to upgrade the plan.`
+    : (apiError?.detail ?? "We couldn't load this. Check your connection and try again.");
 
   return (
     <div role="alert" className="flex flex-col items-start gap-3 rounded-lg border border-danger/30 bg-danger/5 p-5">

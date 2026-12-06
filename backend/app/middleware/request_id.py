@@ -8,7 +8,7 @@ from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.core.ids import new_id
-from app.core.request_context import set_request_id
+from app.core.request_context import set_request_id, set_support_session
 
 HEADER = "x-request-id"
 _VALID = re.compile(r"^[A-Za-z0-9._-]{8,128}$")
@@ -30,6 +30,7 @@ class RequestIdMiddleware:
         request_id = incoming if _VALID.match(incoming) else str(new_id())
 
         set_request_id(request_id)
+        set_support_session(None)
         structlog.contextvars.clear_contextvars()
         structlog.contextvars.bind_contextvars(request_id=request_id)
 

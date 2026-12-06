@@ -28,6 +28,13 @@
   --danger: #b91c1c;
   --info: #1d4ed8;
   --ring: var(--lime-strong);
+  /* Sequential lime ramp (heatmaps, peak hours): light → dark = less → more. */
+  --seq-0: #eceeea;
+  --seq-1: #e4f2c8;
+  --seq-2: #c3e38a;
+  --seq-3: #93c247;
+  --seq-4: #659a1c;
+  --seq-5: #3f660c;
 }
 
 .dark {
@@ -45,6 +52,12 @@
   --danger: #f87171;
   --info: #60a5fa;
   --ring: var(--lime);
+  --seq-0: #1f2622;
+  --seq-1: #22301a;
+  --seq-2: #35501d;
+  --seq-3: #5a8424;
+  --seq-4: #8fc437;
+  --seq-5: #c7ff5e;
 }
 
 @theme inline {

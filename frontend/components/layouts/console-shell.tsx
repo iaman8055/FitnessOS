@@ -7,6 +7,11 @@ import { useState, type ReactNode } from "react";
 
 import { Logo } from "@/components/layouts/logo";
 import { Button } from "@/components/ui/button";
+import { AccountMenu } from "@/features/auth/account-menu";
+import { SupportBanner } from "@/features/auth/support-banner";
+import { NotificationBell } from "@/features/notifications/inbox";
+import { UpdateToast } from "@/features/pwa/update-toast";
+import { useAuth } from "@/lib/auth/auth-provider";
 import { hrefFor, SURFACES, type Surface } from "@/config/navigation";
 import { cn } from "@/lib/utils";
 
@@ -16,6 +21,7 @@ export function ConsoleShell({ surface, children }: { surface: Exclude<Surface, 
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const { me } = useAuth();
 
   const nav = (
     <nav aria-label={`${config.title} navigation`} className="flex flex-col gap-1 p-3">
@@ -88,20 +94,25 @@ export function ConsoleShell({ surface, children }: { surface: Exclude<Surface, 
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
+        <SupportBanner />
         <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-surface px-4 lg:px-6">
           <Button variant="ghost" size="icon" className="lg:hidden" aria-label="Open navigation" onClick={() => setMobileOpen(true)}>
             <Menu />
           </Button>
           <span className="text-sm font-semibold">{config.title}</span>
+          {me?.gym && <span className="hidden truncate text-sm text-text-muted sm:inline">· {me.gym.name}</span>}
           <div className="ml-auto flex items-center gap-2">
             <Button variant="ghost" size="sm" asChild>
               <Link href="/status">
                 <Activity aria-hidden /> System status
               </Link>
             </Button>
+            {surface !== "platform" && me?.gym && <NotificationBell settingsHref={`${config.basePath}/notifications`} />}
+            <AccountMenu />
           </div>
         </header>
         <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 lg:px-6">{children}</main>
+        <UpdateToast className="bottom-4" />
       </div>
     </div>
   );

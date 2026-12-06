@@ -5,10 +5,15 @@ import type { NextConfig } from "next";
 // at build time, hence the API_INTERNAL_URL build arg in the Dockerfile.
 const apiInternalUrl = process.env.API_INTERNAL_URL ?? "http://localhost:8000";
 
+// One id per build: names the service worker's caches, so a deploy replaces them (ADR-041).
+const buildId = process.env.APP_BUILD_ID || Date.now().toString(36);
+
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
   reactStrictMode: true,
+  generateBuildId: async () => buildId,
+  env: { NEXT_PUBLIC_BUILD_ID: buildId },
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${apiInternalUrl}/api/:path*` }];
   },

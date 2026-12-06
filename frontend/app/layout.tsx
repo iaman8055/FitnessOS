@@ -11,6 +11,10 @@ const manrope = Manrope({ subsets: ["latin"], weight: ["700", "800"], variable: 
 export const metadata: Metadata = {
   title: { default: "FitnessOS", template: "%s · FitnessOS" },
   description: "Gym management and fitness platform.",
+  applicationName: "FitnessOS",
+  appleWebApp: { capable: true, title: "FitnessOS", statusBarStyle: "black-translucent" },
+  icons: { icon: [{ url: "/pwa-icon/192", type: "image/png" }], apple: [{ url: "/pwa-icon/apple", sizes: "180x180" }] },
+  formatDetection: { telephone: false },
 };
 
 export const viewport: Viewport = {

@@ -39,7 +39,10 @@ jobs:
       ENVIRONMENT: test
       DATABASE_URL: postgresql+asyncpg://fitnessos_app:ci-app@localhost:5432/fitnessos
       DATABASE_MIGRATION_URL: postgresql+asyncpg://fitnessos_owner:ci-owner@localhost:5432/fitnessos
+      DATABASE_PLATFORM_URL: postgresql+asyncpg://fitnessos_platform:ci-platform@localhost:5432/fitnessos
       REDIS_URL: redis://localhost:6379/0
+      JWT_KEYS: ci:ci-only-signing-key-not-secret-0123456789abcdef
+      EMAIL_BACKEND: memory
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
@@ -59,6 +62,8 @@ jobs:
         run: bash ../infra/postgres/init/01-roles.sh
       - name: Migrations up, down, up
         run: uv run alembic upgrade head && uv run alembic downgrade base && uv run alembic upgrade head
+      - name: Permission catalog sync
+        run: uv run python -m app.scripts.sync_catalog
       - name: OpenAPI schema is committed and current
         run: uv run python -m app.scripts.export_openapi openapi.json && git diff --exit-code openapi.json
       # Integration tests need object storage + a worker; they run against the Compose stack

@@ -17,7 +17,16 @@ celery_app = Celery(
     "fitnessos",
     broker=settings.broker_url,
     backend=settings.result_backend,
-    include=["app.background_tasks.heartbeat"],
+    include=[
+        "app.background_tasks.heartbeat",
+        "app.background_tasks.subscriptions",
+        "app.background_tasks.memberships",
+        "app.background_tasks.ai",
+        "app.background_tasks.attendance",
+        "app.background_tasks.analytics",
+        "app.background_tasks.notifications",
+        "app.background_tasks.reports",
+    ],
 )
 
 QUEUES = ("default", "notifications", "ai", "attendance", "reports")
@@ -27,6 +36,13 @@ celery_app.conf.update(
     result_serializer="json",
     accept_content=["json"],
     task_default_queue="default",
+    task_routes={
+        "ai.*": {"queue": "ai"},
+        "attendance.*": {"queue": "attendance"},
+        "analytics.*": {"queue": "reports"},
+        "notifications.*": {"queue": "notifications"},
+        "reports.*": {"queue": "reports"},
+    },
     task_queues=[Queue(name) for name in QUEUES],
     task_acks_late=True,
     task_reject_on_worker_lost=True,
@@ -38,6 +54,56 @@ celery_app.conf.update(
     timezone="UTC",
     enable_utc=True,
     beat_schedule={
+        "subscription-lifecycle": {
+            "task": "subscriptions.run_lifecycle",
+            "schedule": 3600.0,
+            "options": {"expires": 3000},
+        },
+        "membership-daily": {
+            "task": "memberships.daily",
+            "schedule": 3600.0,
+            "options": {"expires": 3000},
+        },
+        "attendance-sweep": {
+            "task": "attendance.sweep",
+            "schedule": 60.0,
+            "options": {"expires": 55},
+        },
+        "attendance-retention": {
+            "task": "attendance.retention",
+            "schedule": 6 * 3600.0,
+            "options": {"expires": 3600},
+        },
+        "analytics-rollup": {
+            "task": "analytics.rollup",
+            "schedule": 120.0,
+            "options": {"expires": 110},
+        },
+        "analytics-reconcile": {
+            "task": "analytics.reconcile",
+            "schedule": 6 * 3600.0,
+            "options": {"expires": 3600},
+        },
+        "ai-maintenance": {
+            "task": "ai.maintenance",
+            "schedule": 900.0,
+            "options": {"expires": 800},
+        },
+        "notifications-dispatch": {
+            "task": "notifications.dispatch",
+            "schedule": 20.0,
+            "options": {"expires": 18},
+        },
+        "notifications-scheduled": {
+            "task": "notifications.scheduled",
+            "schedule": 60.0,
+            "options": {"expires": 55},
+        },
+        "reports-maintenance": {
+            "task": "reports.maintenance",
+            "schedule": 300.0,
+            "options": {"expires": 280},
+        },
         "worker-heartbeat": {
             "task": "system.heartbeat",
             "schedule": 30.0,

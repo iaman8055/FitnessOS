@@ -13,6 +13,9 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile
 FROM base AS build
 ARG API_INTERNAL_URL=http://api:8000
 ENV API_INTERNAL_URL=$API_INTERNAL_URL
+# Same value on every replica keeps service-worker cache names consistent (ADR-041).
+ARG APP_BUILD_ID=
+ENV APP_BUILD_ID=$APP_BUILD_ID
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 RUN pnpm build

@@ -26,6 +26,24 @@ def main() -> int:
     except ClientError:
         client.create_bucket(Bucket=storage.bucket)
         print(f"ensure_bucket: created '{storage.bucket}'")
+    # Browsers upload straight to storage with presigned PUTs, so the app origin needs CORS.
+    try:
+        client.put_bucket_cors(
+            Bucket=storage.bucket,
+            CORSConfiguration={
+                "CORSRules": [
+                    {
+                        "AllowedOrigins": [settings.public_app_url, "http://localhost:3000"],
+                        "AllowedMethods": ["PUT", "GET"],
+                        "AllowedHeaders": ["content-type", "content-length"],
+                        "MaxAgeSeconds": 3600,
+                    }
+                ]
+            },
+        )
+        print("ensure_bucket: CORS configured")
+    except ClientError as exc:
+        print(f"ensure_bucket: CORS not configured ({exc.response['Error'].get('Code')})")
     return 0
 
 

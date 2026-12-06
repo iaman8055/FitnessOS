@@ -13,6 +13,7 @@ import sys
 os.environ.setdefault("DATABASE_URL", "postgresql+asyncpg://schema:export@localhost/none")
 os.environ.setdefault("REDIS_URL", "redis://localhost:6379/0")
 os.environ.setdefault("ENVIRONMENT", "development")
+os.environ.setdefault("JWT_KEYS", "export:schema-export-placeholder-key-not-a-secret")
 os.environ["DOCS_ENABLED"] = "true"
 
 from app.main import create_app

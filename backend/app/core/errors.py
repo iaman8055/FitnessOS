@@ -19,6 +19,7 @@ class AppError(Exception):
     status_code: int = 400
     code: str = "BAD_REQUEST"
     title: str = "Bad request"
+    headers: dict[str, str] | None = None
 
     def __init__(
         self,
@@ -48,6 +49,17 @@ class UnauthenticatedError(AppError):
 
 class ConflictError(AppError):
     status_code, code, title = 409, "CONFLICT", "Conflict"
+
+
+class ValidationFailedError(AppError):
+    """Business-rule validation (422) with optional per-field errors, same shape as Pydantic's."""
+
+    status_code, code, title = 422, "VALIDATION_FAILED", "Request validation failed"
+
+    def __init__(self, detail: str, *, field: str | None = None, code: str | None = None) -> None:
+        super().__init__(detail, code=code)
+        if field:
+            self.extra = {"errors": [{"field": field, "message": detail, "code": "invalid"}]}
 
 
 class ServiceUnavailableError(AppError):
@@ -101,6 +113,7 @@ async def _app_error(_: Request, exc: Exception) -> JSONResponse:
             detail=exc.detail,
             extra=exc.extra,
         ),
+        headers=exc.headers,
     )
 
 
