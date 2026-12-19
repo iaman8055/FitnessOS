@@ -1,0 +1,62 @@
+# FitnessOS edge proxy (production). Caddy obtains and renews the HTTPS certificate itself.
+# One origin for web + API, so the refresh-token cookie stays first-party and CORS stays closed.
+
+{
+	email {$ACME_EMAIL}
+}
+
+{$APP_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		X-Frame-Options "DENY"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	# Internal probes are not exposed (browsers use /api/v1/health/*).
+	handle /health* {
+		respond 404
+	}
+
+	# API: JSON plus logo uploads (2 MB limit enforced by the API).
+	handle /api/* {
+		request_body {
+			max_size 6MB
+		}
+		reverse_proxy api:8000
+	}
+
+	# ZKTeco/eSSL ADMS push devices (fixed path). Also served over plain HTTP below.
+	handle /iclock/* {
+		request_body {
+			max_size 512KB
+		}
+		reverse_proxy api:8000
+	}
+
+	handle /ws* {
+		reverse_proxy api:8000
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}
+
+# Plain HTTP: many biometric devices can't do HTTPS, so /iclock stays reachable on port 80.
+# Everything else is redirected to HTTPS.
+http://{$APP_DOMAIN} {
+	handle /iclock/* {
+		request_body {
+			max_size 512KB
+		}
+		reverse_proxy api:8000
+	}
+	handle {
+		redir https://{host}{uri} permanent
+	}
+}

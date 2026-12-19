@@ -1,0 +1,103 @@
+# FitnessOS — production stack for a single VPS.
+#
+#   cd /opt/fitnessos
+#   docker compose -f deploy/compose.prod.yml --env-file deploy/.env up -d --build
+#
+# Managed services stay outside this stack: Postgres + S3 storage (Supabase), Redis (Upstash),
+# email (SMTP). This file runs the app itself plus Caddy, which gets and renews HTTPS
+# certificates automatically. Only Caddy publishes ports (80, 443); everything else is reachable
+# solely on the private Docker network.
+
+name: fitnessos
+
+x-backend: &backend
+  build:
+    context: ../backend
+    target: prod
+  image: fitnessos-backend:prod
+  env_file: .env
+  environment:
+    ENVIRONMENT: production
+    LOG_JSON: "true"
+  restart: unless-stopped
+  logging: &logging
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  # One-shot: database migrations + permission/feature catalogue. Runs before the app starts.
+  migrate:
+    <<: *backend
+    command: ["sh", "-c", "alembic upgrade head && python -m app.scripts.sync_catalog"]
+    restart: "no"
+
+  api:
+    <<: *backend
+    environment:
+      ENVIRONMENT: production
+      LOG_JSON: "true"
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-2}
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/live', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  worker:
+    <<: *backend
+    command: ["celery", "-A", "app.background_tasks.celery_app", "worker",
+              "-Q", "default,notifications,ai,attendance,reports",
+              "--concurrency", "${WORKER_CONCURRENCY:-2}", "-l", "info"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  beat:
+    <<: *backend
+    command: ["celery", "-A", "app.background_tasks.celery_app", "beat",
+              "-l", "info", "--schedule", "/tmp/celerybeat-schedule"]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  web:
+    build:
+      context: ../frontend
+      args:
+        API_INTERNAL_URL: http://api:8000
+        APP_BUILD_ID: ${APP_BUILD_ID:-}
+    image: fitnessos-web:prod
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/').then(r=>process.exit(r.status<500?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+    logging: *logging
+
+  caddy:
+    image: caddy:2-alpine
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?Set APP_DOMAIN in deploy/.env}
+      ACME_EMAIL: ${ACME_EMAIL:?Set ACME_EMAIL in deploy/.env}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"   # HTTP/3
+    volumes:
+      - ../infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data       # certificates: keep this volume
+      - caddy_config:/config
+    depends_on:
+      web: { condition: service_healthy }
+      api: { condition: service_healthy }
+    restart: unless-stopped
+    logging: *logging
+
+volumes:
+  caddy_data:
+  caddy_config:
