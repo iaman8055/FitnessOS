@@ -47,7 +47,9 @@ async def _reconcile() -> dict[str, Any]:
                     await s.execute(
                         select(Gym.id, Gym.timezone).where(Gym.status != GymStatus.CLOSED)
                     )
-                ).tuples()
+                )
+                .tuples()
+                .all()
             )
         for gym_id, tz in gyms:
             today = local_today(tz)

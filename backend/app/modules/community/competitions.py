@@ -95,7 +95,9 @@ class CompetitionService:
                         )
                         .group_by(CompetitionParticipant.competition_id)
                     )
-                ).tuples()
+                )
+                .tuples()
+                .all()
             )
             if member is not None:
                 joined = set(
@@ -291,7 +293,7 @@ class CompetitionService:
             )
             if c.branch_id is not None:
                 q = q.where(AttendanceRecord.branch_id == c.branch_id)
-            found = dict((await s.execute(q.group_by(AttendanceRecord.member_id))).tuples())
+            found = dict((await s.execute(q.group_by(AttendanceRecord.member_id))).tuples().all())
             return {m: float(found.get(m, 0)) for m in member_ids}
         if c.metric == "workout_sessions":
             found = dict(
@@ -307,7 +309,9 @@ class CompetitionService:
                         )
                         .group_by(WorkoutLog.member_id)
                     )
-                ).tuples()
+                )
+                .tuples()
+                .all()
             )
             return {m: float(found.get(m, 0)) for m in member_ids}
         col = CompetitionScoreEntry.value
@@ -330,7 +334,9 @@ class CompetitionService:
                     )
                     .group_by(CompetitionScoreEntry.member_id)
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         )
         return {m: float(v) for m, v in manual.items() if v is not None}  # no entry → no score
 
@@ -348,7 +354,7 @@ class CompetitionService:
         )
         if active_only:
             q = q.where(CompetitionParticipant.withdrawn_at.is_(None))
-        return [tuple(r) for r in (await s.execute(q)).tuples()]  # type: ignore[misc]
+        return [tuple(r) for r in (await s.execute(q)).tuples().all()]  # type: ignore[misc]
 
     async def leaderboard(self, ctx: RequestContext, cid: uuid.UUID) -> dict[str, Any]:
         async with self.res.db.tenant_transaction(ctx.tenant_id) as s:
@@ -432,17 +438,21 @@ class CompetitionService:
         async with self.res.db.tenant_transaction(ctx.tenant_id) as s:
             c = await self._get(s, ctx, cid)
             rows = (
-                await s.execute(
-                    select(CompetitionScoreEntry, Member)
-                    .join(Member, Member.id == CompetitionScoreEntry.member_id)
-                    .where(
-                        CompetitionScoreEntry.gym_id == ctx.tenant_id,
-                        CompetitionScoreEntry.competition_id == c.id,
+                (
+                    await s.execute(
+                        select(CompetitionScoreEntry, Member)
+                        .join(Member, Member.id == CompetitionScoreEntry.member_id)
+                        .where(
+                            CompetitionScoreEntry.gym_id == ctx.tenant_id,
+                            CompetitionScoreEntry.competition_id == c.id,
+                        )
+                        .order_by(CompetitionScoreEntry.created_at.desc())
+                        .limit(500)
                     )
-                    .order_by(CompetitionScoreEntry.created_at.desc())
-                    .limit(500)
                 )
-            ).tuples()
+                .tuples()
+                .all()
+            )
             return [_score_out(e, m) for e, m in rows]
 
     async def add_score(

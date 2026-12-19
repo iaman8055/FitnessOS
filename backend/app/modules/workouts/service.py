@@ -469,7 +469,9 @@ class WorkoutService:
                     )
                     .group_by(WorkoutAssignment.plan_id)
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         )
         version_ids = [p.current_version_id for p in plans if p.current_version_id]
         days = (
@@ -480,7 +482,9 @@ class WorkoutService:
                         .where(WorkoutDay.gym_id == gym_id, WorkoutDay.version_id.in_(version_ids))
                         .group_by(WorkoutDay.version_id)
                     )
-                ).tuples()
+                )
+                .tuples()
+                .all()
             )
             if version_ids
             else {}
@@ -578,7 +582,9 @@ class WorkoutService:
                         )
                         .group_by(WorkoutAssignment.version_id)
                     )
-                ).tuples()
+                )
+                .tuples()
+                .all()
             )
             editable = next((v for v in versions if v.status == "draft"), None) or next(
                 (v for v in versions if v.id == plan.current_version_id), None
@@ -909,30 +915,34 @@ class WorkoutService:
                     )
                 )
             rows = list(
-                (
-                    await s.execute(q.order_by(WorkoutAssignment.created_at.desc()).limit(300))
-                ).tuples()
+                (await s.execute(q.order_by(WorkoutAssignment.created_at.desc()).limit(300)))
+                .tuples()
+                .all()
             )
             ids = [a.id for a, *_ in rows]
             stats: dict[uuid.UUID, tuple[int, date | None]] = {}
             if ids:
                 for aid, n, last in (
-                    await s.execute(
-                        select(
-                            WorkoutLog.assignment_id,
-                            func.count().filter(
-                                WorkoutLog.performed_on >= today - timedelta(days=30)
-                            ),
-                            func.max(WorkoutLog.performed_on),
+                    (
+                        await s.execute(
+                            select(
+                                WorkoutLog.assignment_id,
+                                func.count().filter(
+                                    WorkoutLog.performed_on >= today - timedelta(days=30)
+                                ),
+                                func.max(WorkoutLog.performed_on),
+                            )
+                            .where(
+                                WorkoutLog.gym_id == ctx.tenant_id,
+                                WorkoutLog.assignment_id.in_(ids),
+                                WorkoutLog.status == "completed",
+                            )
+                            .group_by(WorkoutLog.assignment_id)
                         )
-                        .where(
-                            WorkoutLog.gym_id == ctx.tenant_id,
-                            WorkoutLog.assignment_id.in_(ids),
-                            WorkoutLog.status == "completed",
-                        )
-                        .group_by(WorkoutLog.assignment_id)
                     )
-                ).tuples():
+                    .tuples()
+                    .all()
+                ):
                     stats[aid] = (int(n), last)
             day_counts = (
                 dict(
@@ -942,7 +952,9 @@ class WorkoutService:
                             .where(WorkoutDay.version_id.in_({a.version_id for a, *_ in rows}))
                             .group_by(WorkoutDay.version_id)
                         )
-                    ).tuples()
+                    )
+                    .tuples()
+                    .all()
                 )
                 if rows
                 else {}
@@ -1096,7 +1108,9 @@ class WorkoutService:
                             .order_by(WorkoutLog.performed_on.desc(), WorkoutSetLog.set_no)
                             .limit(600)
                         )
-                    ).tuples()
+                    )
+                    .tuples()
+                    .all()
                 )
                 seen: dict[uuid.UUID, dict[str, Any]] = {}
                 for x, performed in rows:

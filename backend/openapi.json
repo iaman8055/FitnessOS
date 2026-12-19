@@ -4488,6 +4488,17 @@
             "title": "Kind",
             "type": "string"
           },
+          "logo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Url"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -6519,6 +6530,86 @@
         "title": "ExerciseRef",
         "type": "object"
       },
+      "ExerciseTutorialOut": {
+        "properties": {
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "difficulty": {
+            "title": "Difficulty",
+            "type": "string"
+          },
+          "equipment": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Equipment",
+            "type": "array"
+          },
+          "exercise_id": {
+            "format": "uuid",
+            "title": "Exercise Id",
+            "type": "string"
+          },
+          "instructions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Instructions",
+            "type": "array"
+          },
+          "is_unilateral": {
+            "title": "Is Unilateral",
+            "type": "boolean"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "primary_muscle": {
+            "title": "Primary Muscle",
+            "type": "string"
+          },
+          "search_url": {
+            "description": "YouTube search for tutorials on this exercise",
+            "title": "Search Url",
+            "type": "string"
+          },
+          "secondary_muscles": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Secondary Muscles",
+            "type": "array"
+          },
+          "video": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TutorialVideo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "exercise_id",
+          "name",
+          "category",
+          "difficulty",
+          "primary_muscle",
+          "secondary_muscles",
+          "equipment",
+          "is_unilateral",
+          "instructions",
+          "video",
+          "search_url"
+        ],
+        "title": "ExerciseTutorialOut",
+        "type": "object"
+      },
       "ExerciseUpdate": {
         "additionalProperties": false,
         "properties": {
@@ -8241,6 +8332,17 @@
             "title": "Branches",
             "type": "array"
           },
+          "brand_color": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand Color"
+          },
           "contact_email": {
             "anyOf": [
               {
@@ -8291,6 +8393,17 @@
               }
             ],
             "title": "Legal Name"
+          },
+          "logo_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Logo Url"
           },
           "member_count": {
             "title": "Member Count",
@@ -9169,6 +9282,18 @@
       "GymUpdate": {
         "additionalProperties": false,
         "properties": {
+          "brand_color": {
+            "anyOf": [
+              {
+                "pattern": "^#[0-9a-fA-F]{6}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Brand Color"
+          },
           "contact_email": {
             "anyOf": [
               {
@@ -20754,6 +20879,98 @@
           }
         },
         "title": "TrainerProfileUpdate",
+        "type": "object"
+      },
+      "TutorialVideo": {
+        "properties": {
+          "channel": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Channel"
+          },
+          "embed_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embed Url"
+          },
+          "provider": {
+            "enum": [
+              "youtube",
+              "link"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "source": {
+            "description": "gym = the exercise's own video; youtube_search = found automatically",
+            "enum": [
+              "gym",
+              "youtube_search"
+            ],
+            "title": "Source",
+            "type": "string"
+          },
+          "thumbnail_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thumbnail Url"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Title"
+          },
+          "video_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Video Id"
+          },
+          "watch_url": {
+            "title": "Watch Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "provider",
+          "source",
+          "video_id",
+          "embed_url",
+          "watch_url",
+          "thumbnail_url",
+          "title",
+          "channel"
+        ],
+        "title": "TutorialVideo",
         "type": "object"
       },
       "TypePreferenceOut": {
@@ -34349,6 +34566,43 @@
         ]
       }
     },
+    "/api/v1/gyms/{gym_id}/logo": {
+      "get": {
+        "description": "The gym's logo image (redirects to storage). 404 if the gym has none.",
+        "operationId": "gym_logo_api_v1_gyms__gym_id__logo_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gym_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Gym Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "307": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Gym Logo",
+        "tags": [
+          "branding"
+        ]
+      }
+    },
     "/api/v1/health/live": {
       "get": {
         "operationId": "live_api_v1_health_live_get",
@@ -36401,6 +36655,55 @@
         ]
       }
     },
+    "/api/v1/me/workouts/exercises/{exercise_id}/tutorial": {
+      "get": {
+        "description": "How to do an exercise: steps, muscles, equipment and a tutorial video (if available).",
+        "operationId": "my_exercise_tutorial_api_v1_me_workouts_exercises__exercise_id__tutorial_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "exercise_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Exercise Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ExerciseTutorialOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Exercise Tutorial",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/api/v1/me/workouts/logs": {
       "get": {
         "operationId": "history_api_v1_me_workouts_logs_get",
@@ -37284,6 +37587,124 @@
         "summary": "Remove Override",
         "tags": [
           "platform-billing"
+        ]
+      }
+    },
+    "/api/v1/platform/gyms/{gym_id}/logo": {
+      "delete": {
+        "operationId": "remove_gym_logo_api_v1_platform_gyms__gym_id__logo_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gym_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Gym Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GymDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Gym Logo",
+        "tags": [
+          "platform"
+        ]
+      },
+      "put": {
+        "description": "Upload the gym's logo: the raw image as the body (PNG, JPEG or WebP, up to 2 MB).",
+        "operationId": "upload_gym_logo_api_v1_platform_gyms__gym_id__logo_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gym_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Gym Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GymDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Upload Gym Logo",
+        "tags": [
+          "platform"
         ]
       }
     },

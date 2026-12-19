@@ -4,7 +4,7 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Query, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, Query, Request, Response, status
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
 from app.core.identifiers import normalize_phone
@@ -12,6 +12,7 @@ from app.core.resources import Resources, get_resources
 from app.integrations.email.base import send_safely
 from app.modules.auth.router import _token_response
 from app.modules.auth.schemas import TokenResponse
+from app.modules.gyms.branding import clear_logo, logo_url, store_logo
 from app.modules.invitations.models import Invitation
 from app.modules.platform_admin.service import GymSummary, PlatformService
 from app.modules.tenants.models import Gym
@@ -73,12 +74,18 @@ class GymUpdate(StrictModel):
     currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
     contact_email: EmailStr | None = None
     contact_phone: str | None = None
+    brand_color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
     settings: GymSettingsPatch | None = None
 
     @field_validator("contact_phone")
     @classmethod
     def _contact_phone(cls, v: str | None) -> str | None:
         return _phone(v)
+
+    @field_validator("brand_color")
+    @classmethod
+    def _brand_color(cls, v: str | None) -> str | None:
+        return v.lower() if v else None
 
 
 class StatusChange(StrictModel):
@@ -178,6 +185,8 @@ class PlatformSupportSessionOut(BaseModel):
 
 
 class GymDetailOut(GymOut):
+    brand_color: str | None = None
+    logo_url: str | None = None
     settings: GymSettings
     branches: list[BranchBrief]
     owners: list[OwnerOut]
@@ -312,6 +321,8 @@ async def get_gym(gym_id: uuid.UUID, _: Admin, res: Res) -> GymDetailOut:
     base = _gym_out(d.summary)
     return GymDetailOut(
         **base.model_dump(),
+        brand_color=d.summary.gym.brand_color,
+        logo_url=logo_url(d.summary.gym),
         settings=load_settings(d.summary.gym.settings),
         branches=[
             BranchBrief(id=b.id, name=b.name, code=b.code, city=b.city, status=b.status)
@@ -352,6 +363,40 @@ async def update_gym(gym_id: uuid.UUID, body: GymUpdate, ctx: Admin, res: Res) -
     if body.settings is not None:
         changes["settings"] = body.settings
     await PlatformService(res).update_gym(ctx, gym_id, changes)
+    return await get_gym(gym_id, ctx, res)
+
+
+LOGO_BODY = {
+    "requestBody": {
+        "required": True,
+        "content": {
+            t: {"schema": {"type": "string", "format": "binary"}}
+            for t in ("image/png", "image/jpeg", "image/webp")
+        },
+    }
+}
+
+
+@router.put("/gyms/{gym_id}/logo", response_model=GymDetailOut, openapi_extra=LOGO_BODY)
+async def upload_gym_logo(
+    gym_id: uuid.UUID, request: Request, ctx: Admin, res: Res
+) -> GymDetailOut:
+    """Upload the gym's logo: the raw image as the body (PNG, JPEG or WebP, up to 2 MB)."""
+    data = await request.body()
+    await store_logo(
+        res,
+        gym_id=gym_id,
+        data=data,
+        content_type=request.headers.get("content-type", ""),
+        actor_user_id=ctx.user_id,
+        ip=ctx.ip,
+    )
+    return await get_gym(gym_id, ctx, res)
+
+
+@router.delete("/gyms/{gym_id}/logo", response_model=GymDetailOut)
+async def remove_gym_logo(gym_id: uuid.UUID, ctx: Admin, res: Res) -> GymDetailOut:
+    await clear_logo(res, gym_id=gym_id, actor_user_id=ctx.user_id, ip=ctx.ip)
     return await get_gym(gym_id, ctx, res)
 
 

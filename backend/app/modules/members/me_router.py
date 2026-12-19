@@ -182,20 +182,28 @@ async def my_pt_sessions(ctx: Self, res: Res) -> MyPtSessionsOut:
             .where(TrainerSession.gym_id == ctx.tenant_id, TrainerSession.member_id == member.id)
         )
         upcoming = (
-            await s.execute(
-                base.where(TrainerSession.ends_at >= now, TrainerSession.status == "scheduled")
-                .order_by(TrainerSession.starts_at)
-                .limit(20)
+            (
+                await s.execute(
+                    base.where(TrainerSession.ends_at >= now, TrainerSession.status == "scheduled")
+                    .order_by(TrainerSession.starts_at)
+                    .limit(20)
+                )
             )
-        ).tuples()
+            .tuples()
+            .all()
+        )
         up = [_pt(x, n, b) for x, n, b in upcoming]
         recent = (
-            await s.execute(
-                base.where(TrainerSession.ends_at < now)
-                .order_by(TrainerSession.starts_at.desc())
-                .limit(10)
+            (
+                await s.execute(
+                    base.where(TrainerSession.ends_at < now)
+                    .order_by(TrainerSession.starts_at.desc())
+                    .limit(10)
+                )
             )
-        ).tuples()
+            .tuples()
+            .all()
+        )
         return MyPtSessionsOut(upcoming=up, recent=[_pt(x, n, b) for x, n, b in recent])
 
 

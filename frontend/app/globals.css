@@ -124,3 +124,18 @@
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Member app bottom sheet (exercise tutorial). */
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  dialog[open] {
+    animation: none !important;
+  }
+}

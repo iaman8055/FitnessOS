@@ -4,6 +4,8 @@ Run:  celery -A app.background_tasks.celery_app worker -Q default -l info
       celery -A app.background_tasks.celery_app beat -l info
 """
 
+import ssl
+
 from celery import Celery
 from celery.signals import setup_logging
 from kombu import Queue
@@ -30,6 +32,18 @@ celery_app = Celery(
 )
 
 QUEUES = ("default", "notifications", "ai", "attendance", "reports")
+
+# Managed Redis (Upstash, Redis Cloud, ...) uses rediss:// (TLS). Celery refuses to publish over
+# it unless certificate checking is set explicitly, so verify certificates unless the URL says
+# otherwise (?ssl_cert_reqs=...).
+_TLS = {"ssl_cert_reqs": ssl.CERT_REQUIRED}
+if settings.broker_url.startswith("rediss://") and "ssl_cert_reqs" not in settings.broker_url:
+    celery_app.conf.broker_use_ssl = _TLS
+if (
+    settings.result_backend.startswith("rediss://")
+    and "ssl_cert_reqs" not in settings.result_backend
+):
+    celery_app.conf.redis_backend_use_ssl = _TLS
 
 celery_app.conf.update(
     task_serializer="json",

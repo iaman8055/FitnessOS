@@ -99,7 +99,7 @@ async def run_gym(res: Resources, gym_id: uuid.UUID, timezone: str, summary: Dai
                     ),
                 )
             )
-            for sub, user_id in rows.tuples():
+            for sub, user_id in rows.tuples().all():
                 if await notify(
                     s,
                     gym_id=gym_id,
@@ -124,9 +124,9 @@ async def run_all(res: Resources) -> DailySummary:
     summary = DailySummary()
     async with res.db.global_transaction() as s:
         gyms = list(
-            (
-                await s.execute(select(Gym.id, Gym.timezone).where(Gym.status != GymStatus.CLOSED))
-            ).tuples()
+            (await s.execute(select(Gym.id, Gym.timezone).where(Gym.status != GymStatus.CLOSED)))
+            .tuples()
+            .all()
         )
     for gym_id, tz in gyms:
         try:

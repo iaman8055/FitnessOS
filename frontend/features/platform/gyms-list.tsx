@@ -16,14 +16,25 @@ import { formatDate, humanize, statusTone } from "@/lib/format";
 
 import { useGyms, type GymStatus } from "./api";
 
-const STATUSES: GymStatus[] = ["active", "trial", "past_due", "suspended", "expired", "closed"];
+const STATUSES: GymStatus[] = [
+  "active",
+  "trial",
+  "past_due",
+  "suspended",
+  "expired",
+  "closed",
+];
 
 export function GymsList() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<GymStatus | "">("");
   const [page, setPage] = useState(1);
   const q = useDeferredValue(search.trim().length >= 2 ? search.trim() : "");
-  const { data, error, isPending, refetch, isFetching } = useGyms({ q, status: status || undefined, page });
+  const { data, error, isPending, refetch, isFetching } = useGyms({
+    q,
+    status: status || undefined,
+    page,
+  });
 
   return (
     <div className="space-y-5">
@@ -40,7 +51,10 @@ export function GymsList() {
       />
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
-          <Search aria-hidden className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-muted" />
+          <Search
+            aria-hidden
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-muted"
+          />
           <Input
             type="search"
             aria-label="Search gyms"
@@ -78,12 +92,20 @@ export function GymsList() {
           ))}
         </div>
       ) : error ? (
-        <ErrorState error={error} title="Couldn't load gyms" onRetry={() => void refetch()} />
+        <ErrorState
+          error={error}
+          title="Couldn't load gyms"
+          onRetry={() => void refetch()}
+        />
       ) : data.items.length === 0 ? (
         <EmptyState
           icon={Building2}
           title={q || status ? "No gyms match" : "No gyms yet"}
-          description={q || status ? "Try another search or status." : "Register the first gym to get started."}
+          description={
+            q || status
+              ? "Try another search or status."
+              : "Register the first gym to get started."
+          }
         />
       ) : (
         <>
@@ -103,7 +125,10 @@ export function GymsList() {
               {data.items.map((g) => (
                 <tr key={g.id} className="hover:bg-surface-muted/50">
                   <Td>
-                    <Link href={`/platform/gyms/${g.id}`} className="font-medium hover:underline">
+                    <Link
+                      href={`/platform/gyms/${g.id}`}
+                      className="font-medium hover:underline"
+                    >
                       {g.name}
                     </Link>
                     <p className="text-xs text-text-muted">{g.slug}</p>
@@ -112,24 +137,39 @@ export function GymsList() {
                     {g.owner_name ? (
                       <>
                         <p>{g.owner_name}</p>
-                        <p className="text-xs text-text-muted">{g.owner_email}</p>
+                        <p className="text-xs text-text-muted">
+                          {g.owner_email}
+                        </p>
                       </>
                     ) : (
-                      <span className="text-text-muted">Invitation pending</span>
+                      <span className="text-text-muted">
+                        Invitation pending
+                      </span>
                     )}
                   </Td>
                   <Td className="tabular text-right">{g.member_count}</Td>
-                  <Td className="tabular text-right">{g.staff_count + g.trainer_count}</Td>
+                  <Td className="tabular text-right">
+                    {g.staff_count + g.trainer_count}
+                  </Td>
                   <Td className="tabular text-right">{g.branch_count}</Td>
                   <Td>
-                    <Badge tone={statusTone(g.status)}>{humanize(g.status)}</Badge>
+                    <Badge tone={statusTone(g.status)}>
+                      {humanize(g.status)}
+                    </Badge>
                   </Td>
-                  <Td className="text-text-muted">{formatDate(g.created_at)}</Td>
+                  <Td className="text-text-muted">
+                    {formatDate(g.created_at)}
+                  </Td>
                 </tr>
               ))}
             </tbody>
           </Table>
-          <Pagination page={data.page} pageSize={data.page_size} total={data.total} onPage={setPage} />
+          <Pagination
+            page={data.page}
+            pageSize={data.page_size}
+            total={data.total}
+            onPage={setPage}
+          />
         </>
       )}
     </div>

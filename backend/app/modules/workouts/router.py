@@ -19,6 +19,7 @@ from app.modules.workouts.schemas import (
     Category,
     ExerciseCreate,
     ExerciseOut,
+    ExerciseTutorialOut,
     ExerciseUpdate,
     MyWorkoutOut,
     PlanKind,
@@ -40,6 +41,7 @@ from app.modules.workouts.schemas import (
     WorkoutVersionOut,
 )
 from app.modules.workouts.service import WorkoutService
+from app.modules.workouts.tutorials import exercise_tutorial
 from app.schemas import StrictModel
 from app.security.context import RequestContext, require_permission
 
@@ -260,6 +262,14 @@ class MyWorkoutPlanResponse(BaseModel):
 async def my_plan(ctx: Member, res: Res) -> MyWorkoutPlanResponse:
     data = await WorkoutService(res).my_workout(ctx)
     return MyWorkoutPlanResponse(workout=MyWorkoutOut.model_validate(data) if data else None)
+
+
+@me_router.get("/exercises/{exercise_id}/tutorial", response_model=ExerciseTutorialOut)
+async def my_exercise_tutorial(
+    exercise_id: uuid.UUID, ctx: Member, res: Res
+) -> ExerciseTutorialOut:
+    """How to do an exercise: steps, muscles, equipment and a tutorial video (if available)."""
+    return ExerciseTutorialOut.model_validate(await exercise_tutorial(res, ctx, exercise_id))
 
 
 class WorkoutStartBody(StrictModel):

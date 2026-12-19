@@ -16,7 +16,10 @@ import { useActivity } from "./api";
 export function ActivityView() {
   const [page, setPage] = useState(1);
   const [platformOnly, setPlatformOnly] = useState(true);
-  const { data, error, isPending, refetch } = useActivity({ page, platformOnly });
+  const { data, error, isPending, refetch } = useActivity({
+    page,
+    platformOnly,
+  });
 
   return (
     <div className="space-y-5">
@@ -41,9 +44,17 @@ export function ActivityView() {
       {isPending ? (
         <Skeleton className="h-96" />
       ) : error ? (
-        <ErrorState error={error} title="Couldn't load activity" onRetry={() => void refetch()} />
+        <ErrorState
+          error={error}
+          title="Couldn't load activity"
+          onRetry={() => void refetch()}
+        />
       ) : data.items.length === 0 ? (
-        <EmptyState icon={History} title="No activity yet" description="Platform actions such as registering or suspending gyms appear here." />
+        <EmptyState
+          icon={History}
+          title="No activity yet"
+          description="Platform actions such as registering or suspending gyms appear here."
+        />
       ) : (
         <>
           <Table>
@@ -59,7 +70,9 @@ export function ActivityView() {
             <tbody>
               {data.items.map((a) => (
                 <tr key={a.id}>
-                  <Td className="whitespace-nowrap text-text-muted">{formatDateTime(a.created_at)}</Td>
+                  <Td className="whitespace-nowrap text-text-muted">
+                    {formatDateTime(a.created_at)}
+                  </Td>
                   <Td>
                     {humanize(a.action)}
                     {a.support_session_id && (
@@ -70,7 +83,10 @@ export function ActivityView() {
                   </Td>
                   <Td>
                     {a.gym_id ? (
-                      <Link href={`/platform/gyms/${a.gym_id}`} className="hover:underline">
+                      <Link
+                        href={`/platform/gyms/${a.gym_id}`}
+                        className="hover:underline"
+                      >
                         {a.gym_name}
                       </Link>
                     ) : (
@@ -78,12 +94,19 @@ export function ActivityView() {
                     )}
                   </Td>
                   <Td>{a.actor_name ?? "—"}</Td>
-                  <Td className="font-mono text-xs text-text-muted">{a.ip ?? "—"}</Td>
+                  <Td className="font-mono text-xs text-text-muted">
+                    {a.ip ?? "—"}
+                  </Td>
                 </tr>
               ))}
             </tbody>
           </Table>
-          <Pagination page={data.page} pageSize={data.page_size} total={data.total} onPage={setPage} />
+          <Pagination
+            page={data.page}
+            pageSize={data.page_size}
+            total={data.total}
+            onPage={setPage}
+          />
         </>
       )}
     </div>

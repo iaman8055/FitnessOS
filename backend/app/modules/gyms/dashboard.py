@@ -58,7 +58,9 @@ async def build_dashboard(res: Resources, ctx: RequestContext) -> Dashboard:
                     .where(GymUser.gym_id == gym_id, GymUser.status == "active")
                     .group_by(GymUser.kind)
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         )
         d.counts = {
             "members_with_app": int(kinds.get(GymUserKind.MEMBER, 0)),
@@ -167,7 +169,7 @@ async def build_dashboard(res: Resources, ctx: RequestContext) -> Dashboard:
             )
             d.recent_activity = [
                 {"id": i, "action": a, "created_at": c, "actor_name": n}
-                for i, a, c, n in rows.tuples()
+                for i, a, c, n in rows.tuples().all()
             ]
 
     d.upcoming = [dict(w, status="unavailable") for w in UPCOMING]
@@ -183,7 +185,9 @@ async def build_dashboard(res: Resources, ctx: RequestContext) -> Dashboard:
                         .where(Member.gym_id == gym_id, Member.deleted_at.is_(None))
                         .group_by(Member.status)
                     )
-                ).tuples()
+                )
+                .tuples()
+                .all()
             )
         d.members = {
             "total": int(sum(statuses.values())),

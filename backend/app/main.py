@@ -21,6 +21,7 @@ from app.modules.auth.router import router as auth_router
 from app.modules.branches.router import router as branches_router
 from app.modules.community import router as community
 from app.modules.files.router import router as files_router
+from app.modules.gyms.branding import router as branding_router
 from app.modules.gyms.router import router as gym_profile_router
 from app.modules.health.router import router as health_router
 from app.modules.invitations.router import auth_router as invitation_auth_router
@@ -102,6 +103,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(invitation_gym_router, prefix=f"{api}/gym/invitations")
     app.include_router(audit_router, prefix=f"{api}/gym")
     app.include_router(gym_profile_router, prefix=f"{api}/gym")
+    app.include_router(branding_router, prefix=f"{api}/gyms")
     app.include_router(branches_router, prefix=f"{api}/gym/branches")
     app.include_router(files_router, prefix=f"{api}/gym/files")
     app.include_router(platform_router, prefix=f"{api}/platform")

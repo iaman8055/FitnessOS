@@ -103,7 +103,7 @@ class AchievementService:
             )
             if member_id is not None:
                 q = q.where(Achievement.member_id == member_id)
-            rows = [_out(a, m, staff=True) for a, m in (await s.execute(q)).tuples()]
+            rows = [_out(a, m, staff=True) for a, m in (await s.execute(q)).tuples().all()]
             return [r for r in rows if state is None or r["state"] == state]
 
     async def create(self, ctx: RequestContext, body: AchievementCreate) -> dict[str, Any]:
@@ -284,20 +284,24 @@ class AchievementService:
     async def wall(self, ctx: RequestContext, limit: int = 60) -> list[dict[str, Any]]:
         async with self.res.db.tenant_transaction(ctx.tenant_id) as s:
             rows = (
-                await s.execute(
-                    select(Achievement, Member)
-                    .join(Member, Member.id == Achievement.member_id)
-                    .where(
-                        Achievement.gym_id == ctx.tenant_id,
-                        Achievement.approval_status == "approved",
-                        Achievement.consent_at.is_not(None),
-                        Achievement.withdrawn_at.is_(None),
-                        Member.deleted_at.is_(None),
+                (
+                    await s.execute(
+                        select(Achievement, Member)
+                        .join(Member, Member.id == Achievement.member_id)
+                        .where(
+                            Achievement.gym_id == ctx.tenant_id,
+                            Achievement.approval_status == "approved",
+                            Achievement.consent_at.is_not(None),
+                            Achievement.withdrawn_at.is_(None),
+                            Member.deleted_at.is_(None),
+                        )
+                        .order_by(Achievement.achieved_on.desc(), Achievement.created_at.desc())
+                        .limit(limit)
                     )
-                    .order_by(Achievement.achieved_on.desc(), Achievement.created_at.desc())
-                    .limit(limit)
                 )
-            ).tuples()
+                .tuples()
+                .all()
+            )
             return [
                 {
                     "id": a.id,

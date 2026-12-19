@@ -3099,6 +3099,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/gyms/{gym_id}/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Gym Logo
+         * @description The gym's logo image (redirects to storage). 404 if the gym has none.
+         */
+        get: operations["gym_logo_api_v1_gyms__gym_id__logo_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/health/live": {
         parameters: {
             query?: never;
@@ -3848,6 +3868,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/workouts/exercises/{exercise_id}/tutorial": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Exercise Tutorial
+         * @description How to do an exercise: steps, muscles, equipment and a tutorial video (if available).
+         */
+        get: operations["my_exercise_tutorial_api_v1_me_workouts_exercises__exercise_id__tutorial_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/workouts/logs": {
         parameters: {
             query?: never;
@@ -4087,6 +4127,27 @@ export interface paths {
         post?: never;
         /** Remove Override */
         delete: operations["remove_override_api_v1_platform_gyms__gym_id__entitlement_overrides__override_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/gyms/{gym_id}/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Upload Gym Logo
+         * @description Upload the gym's logo: the raw image as the body (PNG, JPEG or WebP, up to 2 MB).
+         */
+        put: operations["upload_gym_logo_api_v1_platform_gyms__gym_id__logo_put"];
+        post?: never;
+        /** Remove Gym Logo */
+        delete: operations["remove_gym_logo_api_v1_platform_gyms__gym_id__logo_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5872,6 +5933,8 @@ export interface components {
              * @enum {string}
              */
             kind: "owner" | "staff" | "trainer" | "member" | "support";
+            /** Logo Url */
+            logo_url?: string | null;
             /** Name */
             name: string;
             /** Slug */
@@ -6542,6 +6605,36 @@ export interface components {
             /** Primary Muscle */
             primary_muscle: string;
         };
+        /** ExerciseTutorialOut */
+        ExerciseTutorialOut: {
+            /** Category */
+            category: string;
+            /** Difficulty */
+            difficulty: string;
+            /** Equipment */
+            equipment: string[];
+            /**
+             * Exercise Id
+             * Format: uuid
+             */
+            exercise_id: string;
+            /** Instructions */
+            instructions: string[];
+            /** Is Unilateral */
+            is_unilateral: boolean;
+            /** Name */
+            name: string;
+            /** Primary Muscle */
+            primary_muscle: string;
+            /**
+             * Search Url
+             * @description YouTube search for tutorials on this exercise
+             */
+            search_url: string;
+            /** Secondary Muscles */
+            secondary_muscles: string[];
+            video: components["schemas"]["TutorialVideo"] | null;
+        };
         /** ExerciseUpdate */
         ExerciseUpdate: {
             /** Category */
@@ -7038,6 +7131,8 @@ export interface components {
             branch_count: number;
             /** Branches */
             branches: components["schemas"]["BranchBrief"][];
+            /** Brand Color */
+            brand_color?: string | null;
             /** Contact Email */
             contact_email: string | null;
             /** Contact Phone */
@@ -7058,6 +7153,8 @@ export interface components {
             id: string;
             /** Legal Name */
             legal_name: string | null;
+            /** Logo Url */
+            logo_url?: string | null;
             /** Member Count */
             member_count: number;
             /** Name */
@@ -7317,6 +7414,8 @@ export interface components {
         };
         /** GymUpdate */
         GymUpdate: {
+            /** Brand Color */
+            brand_color?: string | null;
             /** Contact Email */
             contact_email?: string | null;
             /** Contact Phone */
@@ -11150,6 +11249,32 @@ export interface components {
             certifications?: components["schemas"]["Certification"][] | null;
             /** Specializations */
             specializations?: string[] | null;
+        };
+        /** TutorialVideo */
+        TutorialVideo: {
+            /** Channel */
+            channel: string | null;
+            /** Embed Url */
+            embed_url: string | null;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "youtube" | "link";
+            /**
+             * Source
+             * @description gym = the exercise's own video; youtube_search = found automatically
+             * @enum {string}
+             */
+            source: "gym" | "youtube_search";
+            /** Thumbnail Url */
+            thumbnail_url: string | null;
+            /** Title */
+            title: string | null;
+            /** Video Id */
+            video_id: string | null;
+            /** Watch Url */
+            watch_url: string;
         };
         /** TypePreferenceOut */
         TypePreferenceOut: {
@@ -18686,6 +18811,35 @@ export interface operations {
             };
         };
     };
+    gym_logo_api_v1_gyms__gym_id__logo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            307: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     live_api_v1_health_live_get: {
         parameters: {
             query?: never;
@@ -20059,6 +20213,37 @@ export interface operations {
             };
         };
     };
+    my_exercise_tutorial_api_v1_me_workouts_exercises__exercise_id__tutorial_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                exercise_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExerciseTutorialOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     history_api_v1_me_workouts_logs_get: {
         parameters: {
             query?: {
@@ -20557,6 +20742,74 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_gym_logo_api_v1_platform_gyms__gym_id__logo_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "image/jpeg": string;
+                "image/png": string;
+                "image/webp": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GymDetailOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    remove_gym_logo_api_v1_platform_gyms__gym_id__logo_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GymDetailOut"];
+                };
             };
             /** @description Validation Error */
             422: {

@@ -87,13 +87,15 @@ async def _user_names(s: AsyncSession, ids: set[uuid.UUID | None]) -> dict[uuid.
     if not wanted:
         return {}
     return dict(
-        (await s.execute(select(User.id, User.full_name).where(User.id.in_(wanted)))).tuples()
+        (await s.execute(select(User.id, User.full_name).where(User.id.in_(wanted)))).tuples().all()
     )
 
 
 async def _branch_names(s: AsyncSession, gym_id: uuid.UUID) -> dict[uuid.UUID, str]:
     return dict(
-        (await s.execute(select(Branch.id, Branch.name).where(Branch.gym_id == gym_id))).tuples()
+        (await s.execute(select(Branch.id, Branch.name).where(Branch.gym_id == gym_id)))
+        .tuples()
+        .all()
     )
 
 
@@ -143,7 +145,9 @@ async def payment_register(res: Resources, scope: RunScope, p: ParsedParams) -> 
                     .order_by(Payment.paid_at.desc())
                     .limit(MAX_ROWS + 1)
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         )
         names = await _user_names(s, {pay.recorded_by for pay, _ in rows})
         branches = await _branch_names(s, gym.id)
@@ -187,28 +191,32 @@ async def revenue_by_plan(res: Resources, scope: RunScope, p: ParsedParams) -> R
         lo, hi = _bounds(gym, p)
         mconds = _member_filters(scope, p)
         sold = (
-            await s.execute(
-                select(
-                    MemberSubscription.plan_name,
-                    func.count(),
-                    func.count().filter(MemberSubscription.renewed_from_id.is_not(None)),
-                    func.coalesce(func.sum(MemberSubscription.amount_due_minor), 0),
-                    func.coalesce(func.sum(MemberSubscription.discount_minor), 0),
+            (
+                await s.execute(
+                    select(
+                        MemberSubscription.plan_name,
+                        func.count(),
+                        func.count().filter(MemberSubscription.renewed_from_id.is_not(None)),
+                        func.coalesce(func.sum(MemberSubscription.amount_due_minor), 0),
+                        func.coalesce(func.sum(MemberSubscription.discount_minor), 0),
+                    )
+                    .join(
+                        Member,
+                        and_(Member.id == MemberSubscription.member_id, Member.gym_id == gym.id),
+                    )
+                    .where(
+                        MemberSubscription.gym_id == gym.id,
+                        MemberSubscription.created_at >= lo,
+                        MemberSubscription.created_at < hi,
+                        MemberSubscription.status != SubscriptionState.CANCELLED,
+                        *mconds,
+                    )
+                    .group_by(MemberSubscription.plan_name)
                 )
-                .join(
-                    Member,
-                    and_(Member.id == MemberSubscription.member_id, Member.gym_id == gym.id),
-                )
-                .where(
-                    MemberSubscription.gym_id == gym.id,
-                    MemberSubscription.created_at >= lo,
-                    MemberSubscription.created_at < hi,
-                    MemberSubscription.status != SubscriptionState.CANCELLED,
-                    *mconds,
-                )
-                .group_by(MemberSubscription.plan_name)
             )
-        ).tuples()
+            .tuples()
+            .all()
+        )
         collected = dict(
             (
                 await s.execute(
@@ -234,7 +242,9 @@ async def revenue_by_plan(res: Resources, scope: RunScope, p: ParsedParams) -> R
                     )
                     .group_by(MemberSubscription.plan_name)
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         )
     plans: dict[str, dict[str, Any]] = {}
     for name, count, renewals, booked, discounts in sold:
@@ -284,26 +294,30 @@ async def outstanding_dues(res: Resources, scope: RunScope, p: ParsedParams) -> 
         gym = await _gym(s, scope)
         paid = _paid_subquery(gym.id)
         terms = (
-            await s.execute(
-                select(
-                    Member,
-                    MemberSubscription.plan_name,
-                    MemberSubscription.end_date,
-                    MemberSubscription.amount_due_minor,
-                    paid,
-                )
-                .join(
-                    Member,
-                    and_(Member.id == MemberSubscription.member_id, Member.gym_id == gym.id),
-                )
-                .where(
-                    MemberSubscription.gym_id == gym.id,
-                    MemberSubscription.status.in_([*LIVE_STATES, SubscriptionState.EXPIRED]),
-                    MemberSubscription.amount_due_minor > paid,
-                    *_member_filters(scope, p),
+            (
+                await s.execute(
+                    select(
+                        Member,
+                        MemberSubscription.plan_name,
+                        MemberSubscription.end_date,
+                        MemberSubscription.amount_due_minor,
+                        paid,
+                    )
+                    .join(
+                        Member,
+                        and_(Member.id == MemberSubscription.member_id, Member.gym_id == gym.id),
+                    )
+                    .where(
+                        MemberSubscription.gym_id == gym.id,
+                        MemberSubscription.status.in_([*LIVE_STATES, SubscriptionState.EXPIRED]),
+                        MemberSubscription.amount_due_minor > paid,
+                        *_member_filters(scope, p),
+                    )
                 )
             )
-        ).tuples()
+            .tuples()
+            .all()
+        )
         branches = await _branch_names(s, gym.id)
     by_member: dict[uuid.UUID, dict[str, Any]] = {}
     for m, plan, end, due, got in terms:
@@ -369,17 +383,21 @@ async def membership_sales(res: Resources, scope: RunScope, p: ParsedParams) -> 
             conds.append(MemberSubscription.renewed_from_id.is_not(None))
         paid = _paid_subquery(gym.id)
         rows_db = (
-            await s.execute(
-                select(MemberSubscription, Member, paid)
-                .join(
-                    Member,
-                    and_(Member.id == MemberSubscription.member_id, Member.gym_id == gym.id),
+            (
+                await s.execute(
+                    select(MemberSubscription, Member, paid)
+                    .join(
+                        Member,
+                        and_(Member.id == MemberSubscription.member_id, Member.gym_id == gym.id),
+                    )
+                    .where(*conds)
+                    .order_by(MemberSubscription.created_at.desc())
+                    .limit(MAX_ROWS + 1)
                 )
-                .where(*conds)
-                .order_by(MemberSubscription.created_at.desc())
-                .limit(MAX_ROWS + 1)
             )
-        ).tuples()
+            .tuples()
+            .all()
+        )
         rows: list[dict[str, Any]] = []
         for t, m, got in rows_db:
             cancelled = t.status == SubscriptionState.CANCELLED
@@ -423,38 +441,42 @@ async def expiring_memberships(res: Resources, scope: RunScope, p: ParsedParams)
         include_lapsed = p.get("include_lapsed") == "yes"
         start = scope.today - timedelta(days=30) if include_lapsed else scope.today
         rows_db = (
-            await s.execute(
-                select(MemberSubscription, Member, paid)
-                .join(
-                    Member,
-                    and_(Member.id == MemberSubscription.member_id, Member.gym_id == gym.id),
-                )
-                .where(
-                    MemberSubscription.gym_id == gym.id,
-                    MemberSubscription.status.in_(
-                        [
-                            SubscriptionState.ACTIVE,
-                            SubscriptionState.FROZEN,
-                            SubscriptionState.GRACE,
-                            SubscriptionState.EXPIRED,
-                        ]
-                    ),
-                    MemberSubscription.end_date >= start,
-                    MemberSubscription.end_date <= scope.today + timedelta(days=window),
-                    ~select(later.id)
-                    .where(
-                        later.gym_id == gym.id,
-                        later.member_id == MemberSubscription.member_id,
-                        later.start_date > MemberSubscription.end_date,
-                        later.status.in_(LIVE_STATES),
+            (
+                await s.execute(
+                    select(MemberSubscription, Member, paid)
+                    .join(
+                        Member,
+                        and_(Member.id == MemberSubscription.member_id, Member.gym_id == gym.id),
                     )
-                    .exists(),
-                    *_member_filters(scope, p),
+                    .where(
+                        MemberSubscription.gym_id == gym.id,
+                        MemberSubscription.status.in_(
+                            [
+                                SubscriptionState.ACTIVE,
+                                SubscriptionState.FROZEN,
+                                SubscriptionState.GRACE,
+                                SubscriptionState.EXPIRED,
+                            ]
+                        ),
+                        MemberSubscription.end_date >= start,
+                        MemberSubscription.end_date <= scope.today + timedelta(days=window),
+                        ~select(later.id)
+                        .where(
+                            later.gym_id == gym.id,
+                            later.member_id == MemberSubscription.member_id,
+                            later.start_date > MemberSubscription.end_date,
+                            later.status.in_(LIVE_STATES),
+                        )
+                        .exists(),
+                        *_member_filters(scope, p),
+                    )
+                    .order_by(MemberSubscription.end_date)
+                    .limit(MAX_ROWS + 1)
                 )
-                .order_by(MemberSubscription.end_date)
-                .limit(MAX_ROWS + 1)
             )
-        ).tuples()
+            .tuples()
+            .all()
+        )
         branches = await _branch_names(s, gym.id)
         rows = [
             {
@@ -506,20 +528,24 @@ async def renewal_rate(res: Resources, scope: RunScope, p: ParsedParams) -> Repo
         if (plan := p.uuid("plan_id")) is not None:
             conds.append(MemberSubscription.plan_id == plan)
         stats = (
-            await s.execute(
-                select(
-                    MemberSubscription.plan_name,
-                    func.count(),
-                    func.count().filter(renewed),
+            (
+                await s.execute(
+                    select(
+                        MemberSubscription.plan_name,
+                        func.count(),
+                        func.count().filter(renewed),
+                    )
+                    .join(
+                        Member,
+                        and_(Member.id == MemberSubscription.member_id, Member.gym_id == gym.id),
+                    )
+                    .where(*conds)
+                    .group_by(MemberSubscription.plan_name)
                 )
-                .join(
-                    Member,
-                    and_(Member.id == MemberSubscription.member_id, Member.gym_id == gym.id),
-                )
-                .where(*conds)
-                .group_by(MemberSubscription.plan_name)
             )
-        ).tuples()
+            .tuples()
+            .all()
+        )
     rows: list[dict[str, Any]] = []
     for plan_name, ended, ren in stats:
         rows.append(
@@ -579,17 +605,22 @@ async def member_register(res: Resources, scope: RunScope, p: ParsedParams) -> R
             .lateral()
         )
         rows_db = (
-            await s.execute(
-                select(Member, cur.c.plan_name, cur.c.end_date, GymUser.status)
-                .outerjoin(cur, func.true())
-                .outerjoin(
-                    GymUser, and_(GymUser.id == Member.gym_user_id, GymUser.gym_id == gym.id)
+            (
+                await s.execute(
+                    select(Member, cur.c.plan_name, cur.c.end_date, GymUser.status)
+                    .select_from(Member)  # explicit left side next to the LATERAL subquery
+                    .outerjoin(cur, func.true())
+                    .outerjoin(
+                        GymUser, and_(GymUser.id == Member.gym_user_id, GymUser.gym_id == gym.id)
+                    )
+                    .where(*conds)
+                    .order_by(Member.joined_on.desc(), Member.member_code)
+                    .limit(MAX_ROWS + 1)
                 )
-                .where(*conds)
-                .order_by(Member.joined_on.desc(), Member.member_code)
-                .limit(MAX_ROWS + 1)
             )
-        ).tuples()
+            .tuples()
+            .all()
+        )
         branches = await _branch_names(s, gym.id)
         rows = [
             {
@@ -634,19 +665,23 @@ async def inactive_members(res: Resources, scope: RunScope, p: ParsedParams) -> 
         )
         cutoff = scope.today - timedelta(days=days)
         rows_db = (
-            await s.execute(
-                select(Member, last.c.last_visit)
-                .outerjoin(last, last.c.member_id == Member.id)
-                .where(
-                    *_member_filters(scope, p),
-                    Member.status.in_(["active", "grace"]),
-                    or_(last.c.last_visit.is_(None), last.c.last_visit < cutoff),
-                    Member.joined_on < cutoff,
+            (
+                await s.execute(
+                    select(Member, last.c.last_visit)
+                    .outerjoin(last, last.c.member_id == Member.id)
+                    .where(
+                        *_member_filters(scope, p),
+                        Member.status.in_(["active", "grace"]),
+                        or_(last.c.last_visit.is_(None), last.c.last_visit < cutoff),
+                        Member.joined_on < cutoff,
+                    )
+                    .order_by(last.c.last_visit.asc().nulls_first())
+                    .limit(MAX_ROWS + 1)
                 )
-                .order_by(last.c.last_visit.asc().nulls_first())
-                .limit(MAX_ROWS + 1)
             )
-        ).tuples()
+            .tuples()
+            .all()
+        )
         branches = await _branch_names(s, gym.id)
         rows = [
             {
@@ -711,7 +746,9 @@ async def attendance_daily(res: Resources, scope: RunScope, p: ParsedParams) -> 
                     .where(*conds)
                     .group_by(AttendanceRecord.local_date)
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         }
         unique = int(
             await s.scalar(
@@ -768,7 +805,9 @@ async def trainer_activity(res: Resources, scope: RunScope, p: ParsedParams) -> 
                     .join(User, User.id == GymUser.user_id)
                     .where(GymUser.gym_id == gym.id, GymUser.kind == "trainer")
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         )
         assigned = dict(
             (
@@ -783,20 +822,26 @@ async def trainer_activity(res: Resources, scope: RunScope, p: ParsedParams) -> 
                     )
                     .group_by(TrainerAssignment.trainer_gym_user_id)
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         )
         sessions: dict[uuid.UUID, dict[str, int]] = defaultdict(lambda: defaultdict(int))
         for gu, st, n in (
-            await s.execute(
-                select(TrainerSession.trainer_gym_user_id, TrainerSession.status, func.count())
-                .where(
-                    TrainerSession.gym_id == gym.id,
-                    TrainerSession.starts_at >= lo,
-                    TrainerSession.starts_at < hi,
+            (
+                await s.execute(
+                    select(TrainerSession.trainer_gym_user_id, TrainerSession.status, func.count())
+                    .where(
+                        TrainerSession.gym_id == gym.id,
+                        TrainerSession.starts_at >= lo,
+                        TrainerSession.starts_at < hi,
+                    )
+                    .group_by(TrainerSession.trainer_gym_user_id, TrainerSession.status)
                 )
-                .group_by(TrainerSession.trainer_gym_user_id, TrainerSession.status)
             )
-        ).tuples():
+            .tuples()
+            .all()
+        ):
             sessions[gu][st] = int(n)
 
         async def by_user(model: Any) -> dict[uuid.UUID, int]:
@@ -810,7 +855,9 @@ async def trainer_activity(res: Resources, scope: RunScope, p: ParsedParams) -> 
                         )
                         .group_by(model.assigned_by)
                     )
-                ).tuples()
+                )
+                .tuples()
+                .all()
                 if k is not None
             }
 
@@ -866,20 +913,24 @@ async def lead_sources(res: Resources, scope: RunScope, p: ParsedParams) -> Repo
         if (staff := p.uuid("assigned_to")) is not None:
             conds.append(Lead.assigned_to == staff)
         stats = (
-            await s.execute(
-                select(
-                    Lead.source,
-                    func.count(),
-                    func.count().filter(Lead.status == "converted"),
-                    func.count().filter(Lead.status == "lost"),
-                    func.avg(
-                        func.extract("epoch", Lead.converted_at - Lead.created_at) / 86400
-                    ).filter(Lead.converted_at.is_not(None)),
+            (
+                await s.execute(
+                    select(
+                        Lead.source,
+                        func.count(),
+                        func.count().filter(Lead.status == "converted"),
+                        func.count().filter(Lead.status == "lost"),
+                        func.avg(
+                            func.extract("epoch", Lead.converted_at - Lead.created_at) / 86400
+                        ).filter(Lead.converted_at.is_not(None)),
+                    )
+                    .where(*conds)
+                    .group_by(Lead.source)
                 )
-                .where(*conds)
-                .group_by(Lead.source)
             )
-        ).tuples()
+            .tuples()
+            .all()
+        )
     labels = {
         "walk_in": "Walk-in",
         "phone_call": "Phone call",
@@ -937,24 +988,28 @@ async def followup_performance(res: Resources, scope: RunScope, p: ParsedParams)
         )
         now = utcnow()
         stats = (
-            await s.execute(
-                select(
-                    LeadFollowup.assigned_to,
-                    func.count(),
-                    func.count().filter(LeadFollowup.done_at.is_not(None)),
-                    func.count().filter(on_time),
-                    func.count().filter(LeadFollowup.cancelled_at.is_not(None)),
-                    func.count().filter(
-                        LeadFollowup.done_at.is_(None),
-                        LeadFollowup.cancelled_at.is_(None),
-                        LeadFollowup.due_at < now,
-                    ),
+            (
+                await s.execute(
+                    select(
+                        LeadFollowup.assigned_to,
+                        func.count(),
+                        func.count().filter(LeadFollowup.done_at.is_not(None)),
+                        func.count().filter(on_time),
+                        func.count().filter(LeadFollowup.cancelled_at.is_not(None)),
+                        func.count().filter(
+                            LeadFollowup.done_at.is_(None),
+                            LeadFollowup.cancelled_at.is_(None),
+                            LeadFollowup.due_at < now,
+                        ),
+                    )
+                    .join(Lead, and_(Lead.id == LeadFollowup.lead_id, Lead.gym_id == gym.id))
+                    .where(*conds)
+                    .group_by(LeadFollowup.assigned_to)
                 )
-                .join(Lead, and_(Lead.id == LeadFollowup.lead_id, Lead.gym_id == gym.id))
-                .where(*conds)
-                .group_by(LeadFollowup.assigned_to)
             )
-        ).tuples()
+            .tuples()
+            .all()
+        )
         stats_rows = list(stats)
         staff = dict(
             (
@@ -966,7 +1021,9 @@ async def followup_performance(res: Resources, scope: RunScope, p: ParsedParams)
                         GymUser.id.in_({a for a, *_ in stats_rows if a is not None}),
                     )
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         )
     rows: list[dict[str, Any]] = []
     for who, total, done, timely, cancelled, overdue in stats_rows:

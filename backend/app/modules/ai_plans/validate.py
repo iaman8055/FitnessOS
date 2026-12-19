@@ -33,6 +33,137 @@ def option_macros(items: list[tuple[Food, float]]) -> tuple[float, float]:
     return kcal, protein
 
 
+# --- portion fitting -----------------------------------------------------------------------
+# LLMs pick sensible food combinations but are poor at the arithmetic behind portion sizes. The
+# server knows every food's exact macros, so it rescales grams before validation: the planned
+# options to the day's calorie target, each alternative to its planned option. Bounded so a badly
+# composed plan still fails validation instead of being stretched into absurd portions.
+
+FIT_MIN_SCALE = 0.6  # whole-day rescale of the planned options
+FIT_MAX_SCALE = 1.6
+ALT_FIT_MIN_SCALE = 0.4  # an alternative matched to its (possibly small) planned option
+ALT_FIT_MAX_SCALE = 2.0
+# An alternative this far below its planned option's protein gets its foods rebalanced (more of
+# the protein-dense ones, less of the rest, same calories), aiming just above the check's floor.
+REBALANCE_BELOW = 0.88
+REBALANCE_AIM = 0.92
+REBALANCE_MIN = 0.3  # the other foods keep at least 30% of their amount
+REBALANCE_MAX = 3.0  # protein foods at most triple
+
+
+def _round_grams(grams: float) -> int:
+    # 5 g steps read naturally for real portions; small amounts (snacks, oil, sugar) need 1 g.
+    step = 5 if grams >= 50 else 1
+    return min(1000, max(5, round(grams / step) * step))
+
+
+def _macros(option: AiOption, by_ref: dict[str, Any]) -> tuple[float, float] | None:
+    """(kcal, protein g) of an option, or None if any ref is unknown (validation reports it)."""
+    kcal = protein = 0.0
+    for item in option.items:
+        food = by_ref.get(item.ref)
+        if food is None:
+            return None
+        kcal += float(food.kcal) * item.grams / 100
+        protein += float(food.protein_g) * item.grams / 100
+    return kcal, protein
+
+
+def _scaled(
+    option: AiOption, factor: float, lo: float = FIT_MIN_SCALE, hi: float = FIT_MAX_SCALE
+) -> AiOption:
+    factor = min(max(factor, lo), hi)
+    items = [
+        item.model_copy(update={"grams": _round_grams(item.grams * factor)})
+        for item in option.items
+    ]
+    return option.model_copy(update={"items": items})
+
+
+def _rebalanced(
+    option: AiOption, target_kcal: float, target_protein: float, by_ref: dict[str, Any]
+) -> AiOption | None:
+    """Same calories, more protein: scale the option's protein-dense foods by ``a`` and the rest
+    by ``b`` so that kcal = target and protein = target (two linear equations). None if the
+    option can't be rebalanced within realistic bounds."""
+    per_item = []
+    for item in option.items:
+        food = by_ref[item.ref]
+        per_item.append(
+            (float(food.kcal) * item.grams / 100, float(food.protein_g) * item.grams / 100)
+        )
+    total_k = sum(k for k, _ in per_item)
+    total_p = sum(p for _, p in per_item)
+    if total_k <= 0:
+        return None
+    ratio = total_p / total_k
+    dense = [i for i, (k, p) in enumerate(per_item) if k > 0 and p / k > ratio]
+    if not dense or len(dense) == len(per_item):
+        return None
+    kp = sum(per_item[i][0] for i in dense)
+    pp = sum(per_item[i][1] for i in dense)
+    ko, po = total_k - kp, total_p - pp
+    det = kp * po - ko * pp
+    if abs(det) < 1e-9:
+        return None
+    a = (target_kcal * po - ko * target_protein) / det
+    b = (kp * target_protein - target_kcal * pp) / det
+    if a > REBALANCE_MAX:  # cap the protein foods, then keep calories with the rest
+        a = REBALANCE_MAX
+        b = (target_kcal - a * kp) / ko if ko > 0 else b
+    if not (0 < a <= REBALANCE_MAX and REBALANCE_MIN <= b <= a):
+        return None
+    dense_set = set(dense)
+    items = [
+        item.model_copy(update={"grams": _round_grams(item.grams * (a if i in dense_set else b))})
+        for i, item in enumerate(option.items)
+    ]
+    return option.model_copy(update={"items": items})
+
+
+def _fit_to(
+    option: AiOption, target_kcal: float, target_protein: float, by_ref: dict[str, Any]
+) -> AiOption:
+    m = _macros(option, by_ref)
+    if m is None or not m[0] or target_kcal <= 0:
+        return option
+    fitted = _scaled(option, target_kcal / m[0], ALT_FIT_MIN_SCALE, ALT_FIT_MAX_SCALE)
+    fm = _macros(fitted, by_ref)
+    if fm is None or target_protein < 5 or fm[1] >= target_protein * REBALANCE_BELOW:
+        return fitted
+    better = _rebalanced(fitted, target_kcal, target_protein * REBALANCE_AIM, by_ref)
+    bm = _macros(better, by_ref) if better else None
+    return better if better is not None and bm is not None and bm[1] > fm[1] else fitted
+
+
+def fit_nutrition_portions(
+    plan: AiNutritionPlan, by_ref: dict[str, Any], kcal_target: int
+) -> AiNutritionPlan:
+    planned = [_macros(m.options[0], by_ref) if m.options else None for m in plan.meals]
+    day = sum(m[0] for m in planned if m)
+    factor = kcal_target / day if day else 1.0
+    meals = []
+    for meal in plan.meals:
+        if not meal.options:
+            meals.append(meal)
+            continue
+        main = _scaled(meal.options[0], factor)
+        mm = _macros(main, by_ref)
+        alts = [_fit_to(o, mm[0], mm[1], by_ref) if mm else o for o in meal.options[1:]]
+        meals.append(meal.model_copy(update={"options": [main, *alts]}))
+    return plan.model_copy(update={"meals": meals})
+
+
+def fit_alternative_portions(
+    alts: AiAlternatives, by_ref: dict[str, Any], src_kcal: float, src_protein: float
+) -> AiAlternatives:
+    return alts.model_copy(
+        update={
+            "alternatives": [_fit_to(o, src_kcal, src_protein, by_ref) for o in alts.alternatives]
+        }
+    )
+
+
 def _resolve(
     option: AiOption, by_ref: dict[str, Any], where: str, errors: list[str]
 ) -> list[tuple[Food, float]]:

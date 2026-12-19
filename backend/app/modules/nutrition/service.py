@@ -395,7 +395,9 @@ class NutritionService:
                     )
                     .group_by(NutritionAssignment.plan_id)
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         )
         mids = {p.member_id for p in plans if p.member_id}
         names = (
@@ -505,7 +507,9 @@ class NutritionService:
                         )
                         .group_by(NutritionAssignment.version_id)
                     )
-                ).tuples()
+                )
+                .tuples()
+                .all()
             )
             editable = next((v for v in versions if v.status == "draft"), None) or next(
                 (v for v in versions if v.id == plan.current_version_id), None
@@ -809,9 +813,9 @@ class NutritionService:
                     )
                 )
             rows = list(
-                (
-                    await s.execute(q.order_by(NutritionAssignment.created_at.desc()).limit(300))
-                ).tuples()
+                (await s.execute(q.order_by(NutritionAssignment.created_at.desc()).limit(300)))
+                .tuples()
+                .all()
             )
             mids = {m.id for *_, m in rows}
             logged = (
@@ -826,7 +830,9 @@ class NutritionService:
                             )
                             .group_by(NutritionLog.member_id)
                         )
-                    ).tuples()
+                    )
+                    .tuples()
+                    .all()
                 )
                 if mids
                 else {}

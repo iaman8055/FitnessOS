@@ -145,9 +145,9 @@ class AttendanceService:
     @staticmethod
     async def _branch_names(s: AsyncSession, gym_id: uuid.UUID) -> dict[uuid.UUID, str]:
         return dict(
-            (
-                await s.execute(select(Branch.id, Branch.name).where(Branch.gym_id == gym_id))
-            ).tuples()
+            (await s.execute(select(Branch.id, Branch.name).where(Branch.gym_id == gym_id)))
+            .tuples()
+            .all()
         )
 
     # --- devices ---------------------------------------------------------------------------
@@ -174,7 +174,9 @@ class AttendanceService:
                         IntegrationAgent.gym_id == gym_id
                     )
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         )
         enrolled = dict(
             (
@@ -185,7 +187,9 @@ class AttendanceService:
                     )
                     .group_by(BiometricEnrollment.device_id)
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         )
         unmapped = dict(
             (
@@ -201,7 +205,9 @@ class AttendanceService:
                     )
                     .group_by(RawAttendanceEvent.device_id)
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         )
         return [
             {
@@ -375,7 +381,9 @@ class AttendanceService:
                         IntegrationCredential.revoked_at.is_(None),
                     )
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         )
         counts = dict(
             (
@@ -384,7 +392,9 @@ class AttendanceService:
                     .where(BiometricDevice.gym_id == gym_id, BiometricDevice.agent_id.in_(ids))
                     .group_by(BiometricDevice.agent_id)
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         )
         return [
             {
@@ -685,7 +695,7 @@ class AttendanceService:
                     "device_name": name,
                     "branch_name": branches.get(branch, ""),
                 }
-                for d, ref, n, first, last, name, branch in (await s.execute(q)).tuples()
+                for d, ref, n, first, last, name, branch in (await s.execute(q)).tuples().all()
             ]
 
     async def resolve_unmapped(
@@ -758,7 +768,9 @@ class AttendanceService:
                             BiometricDevice.id.in_(device_ids)
                         )
                     )
-                ).tuples()
+                )
+                .tuples()
+                .all()
             )
             if device_ids
             else {}
@@ -867,7 +879,9 @@ class AttendanceService:
                     await s.execute(
                         select(base.c.branch_id, func.count()).group_by(base.c.branch_id)
                     )
-                ).tuples()
+                )
+                .tuples()
+                .all()
             ]
             unmapped = int(
                 await s.scalar(

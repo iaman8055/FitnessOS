@@ -60,7 +60,7 @@ async def _roles_by_gym_user(
         .order_by(Role.name)
     )
     out: dict[uuid.UUID, list[tuple[uuid.UUID, str]]] = {}
-    for gu_id, role_id, name in rows.tuples():
+    for gu_id, role_id, name in rows.tuples().all():
         out.setdefault(gu_id, []).append((role_id, name))
     return out
 
@@ -158,12 +158,16 @@ class StaffService:
             custom_perms: dict[uuid.UUID, list[str]] = {}
             if custom:
                 for role_id, key in (
-                    await s.execute(
-                        select(RolePermission.role_id, RolePermission.permission_key).where(
-                            RolePermission.gym_id == gym_id, RolePermission.role_id.in_(custom)
+                    (
+                        await s.execute(
+                            select(RolePermission.role_id, RolePermission.permission_key).where(
+                                RolePermission.gym_id == gym_id, RolePermission.role_id.in_(custom)
+                            )
                         )
                     )
-                ).tuples():
+                    .tuples()
+                    .all()
+                ):
                     custom_perms.setdefault(role_id, []).append(key)
         return [
             RoleRow(

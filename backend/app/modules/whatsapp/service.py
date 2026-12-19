@@ -413,12 +413,16 @@ class WhatsAppService:
                     conds.append(WhatsAppConversation.contact_phone.like(f"%{digits}%"))
                 query = query.where(or_(*conds))
             rows = (
-                await s.execute(
-                    query.order_by(WhatsAppConversation.last_message_at.desc().nulls_last()).limit(
-                        limit
+                (
+                    await s.execute(
+                        query.order_by(
+                            WhatsAppConversation.last_message_at.desc().nulls_last()
+                        ).limit(limit)
                     )
                 )
-            ).tuples()
+                .tuples()
+                .all()
+            )
             return [self._conv_out(c, lead, m) for c, lead, m in rows]
 
     async def _detail(

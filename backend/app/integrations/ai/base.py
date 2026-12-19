@@ -57,6 +57,10 @@ def build_llm_provider(settings: Settings) -> LLMProvider:
         from app.integrations.ai.gemini import GeminiProvider
 
         return GeminiProvider(settings)
+    if settings.ai_provider == "nvidia":
+        from app.integrations.ai.nvidia import NvidiaProvider
+
+        return NvidiaProvider(settings)
     if settings.ai_provider == "fake":
         from app.integrations.ai.fake import FakeProvider
 

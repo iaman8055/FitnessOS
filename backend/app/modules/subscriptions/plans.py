@@ -77,7 +77,9 @@ class PlanService:
                             )
                             .group_by(GymSubscription.plan_id)
                         )
-                    ).tuples()
+                    )
+                    .tuples()
+                    .all()
                 )
         return [
             PlanBundle(p, prices.get(p.id, []), features.get(p.id, []), counts.get(p.id, 0))

@@ -203,7 +203,9 @@ async def list_invoices(
                 await s.execute(
                     select(Gym.id, Gym.name).where(Gym.id.in_({r.invoice.gym_id for r in rows}))
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         )
     return Page(
         items=[InvoiceOut.of(r, now, names.get(r.invoice.gym_id)) for r in rows],

@@ -28,16 +28,30 @@ export function useGymProfile() {
 }
 
 export function useBranches() {
-  return useQuery({ queryKey: keys.branches, queryFn: async () => unwrap(await api.GET("/api/v1/gym/branches")) });
+  return useQuery({
+    queryKey: keys.branches,
+    queryFn: async () => unwrap(await api.GET("/api/v1/gym/branches")),
+  });
 }
 
 export function useSaveBranch() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { id?: string; create?: BranchCreate; update?: BranchUpdate }) =>
+    mutationFn: async (input: {
+      id?: string;
+      create?: BranchCreate;
+      update?: BranchUpdate;
+    }) =>
       input.id
-        ? unwrap(await api.PATCH("/api/v1/gym/branches/{branch_id}", { params: { path: { branch_id: input.id } }, body: input.update! }))
-        : unwrap(await api.POST("/api/v1/gym/branches", { body: input.create! })),
+        ? unwrap(
+            await api.PATCH("/api/v1/gym/branches/{branch_id}", {
+              params: { path: { branch_id: input.id } },
+              body: input.update!,
+            }),
+          )
+        : unwrap(
+            await api.POST("/api/v1/gym/branches", { body: input.create! }),
+          ),
     onSuccess: () => void qc.invalidateQueries({ queryKey: keys.branches }),
   });
 }
@@ -45,7 +59,8 @@ export function useSaveBranch() {
 export function useUpdateSettings() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (body: GymSettingsPatch) => unwrap(await api.PATCH("/api/v1/gym/settings", { body })),
+    mutationFn: async (body: GymSettingsPatch) =>
+      unwrap(await api.PATCH("/api/v1/gym/settings", { body })),
     onSuccess: () => void qc.invalidateQueries({ queryKey: keys.profile }),
   });
 }
@@ -57,35 +72,71 @@ export function useUploadLogo() {
     mutationFn: async (file: File) => {
       const intent = unwrap(
         await api.POST("/api/v1/gym/files/upload-intents", {
-          body: { purpose: "gym_logo", content_type: file.type, size_bytes: file.size, filename: file.name },
+          body: {
+            purpose: "gym_logo",
+            content_type: file.type,
+            size_bytes: file.size,
+            filename: file.name,
+          },
         }),
       );
       let put: Response;
       try {
-        put = await fetch(intent.upload_url, { method: "PUT", headers: intent.headers, body: file });
+        put = await fetch(intent.upload_url, {
+          method: "PUT",
+          headers: intent.headers,
+          body: file,
+        });
       } catch {
-        throw new ApiError({ status: 0, code: "UPLOAD_FAILED", detail: "Couldn't reach file storage. Try again." });
+        throw new ApiError({
+          status: 0,
+          code: "UPLOAD_FAILED",
+          detail: "Couldn't reach file storage. Try again.",
+        });
       }
-      if (!put.ok) throw new ApiError({ status: put.status, code: "UPLOAD_FAILED", detail: "The upload was refused. Try again." });
-      unwrap(await api.POST("/api/v1/gym/files/{file_id}/complete", { params: { path: { file_id: intent.file.id } } }));
-      return unwrap(await api.PUT("/api/v1/gym/profile/logo", { body: { file_id: intent.file.id } }));
+      if (!put.ok)
+        throw new ApiError({
+          status: put.status,
+          code: "UPLOAD_FAILED",
+          detail: "The upload was refused. Try again.",
+        });
+      unwrap(
+        await api.POST("/api/v1/gym/files/{file_id}/complete", {
+          params: { path: { file_id: intent.file.id } },
+        }),
+      );
+      return unwrap(
+        await api.PUT("/api/v1/gym/profile/logo", {
+          body: { file_id: intent.file.id },
+        }),
+      );
     },
-    onSuccess: (profile) => qc.setQueryData(keys.profile, profile),
+    onSuccess: (profile) => {
+      qc.setQueryData(keys.profile, profile);
+      void qc.invalidateQueries({ queryKey: ["auth", "me"] });
+    },
   });
 }
 
 export function useRemoveLogo() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async () => unwrap(await api.PUT("/api/v1/gym/profile/logo", { body: { file_id: null } })),
-    onSuccess: (profile) => qc.setQueryData(keys.profile, profile),
+    mutationFn: async () =>
+      unwrap(
+        await api.PUT("/api/v1/gym/profile/logo", { body: { file_id: null } }),
+      ),
+    onSuccess: (profile) => {
+      qc.setQueryData(keys.profile, profile);
+      void qc.invalidateQueries({ queryKey: ["auth", "me"] });
+    },
   });
 }
 
 export function useUpdateProfile() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (body: S["ProfileUpdate"]) => unwrap(await api.PATCH("/api/v1/gym/profile", { body })),
+    mutationFn: async (body: S["ProfileUpdate"]) =>
+      unwrap(await api.PATCH("/api/v1/gym/profile", { body })),
     onSuccess: (profile) => {
       qc.setQueryData(keys.profile, profile);
       void qc.invalidateQueries({ queryKey: ["auth", "me"] });

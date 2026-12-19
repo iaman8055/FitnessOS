@@ -148,6 +148,8 @@ class PlatformService:
                 subscription.c.plan_name,
                 subscription.c.status,
             )
+            # Explicit left side: SQLAlchemy 2.1 won't guess it next to the LATERAL subquery.
+            .select_from(Gym)
             .outerjoin(owner, true())
             .outerjoin(counts, counts.c.gym_id == Gym.id)
             .outerjoin(branches, branches.c.gym_id == Gym.id)
@@ -208,7 +210,9 @@ class PlatformService:
                         .where(GymUser.gym_id == gym_id, GymUser.kind == GymUserKind.OWNER)
                         .order_by(GymUser.created_at)
                     )
-                ).tuples()
+                )
+                .tuples()
+                .all()
             )
             invites = list(
                 await s.scalars(
@@ -230,7 +234,9 @@ class PlatformService:
                         .order_by(SupportSession.created_at.desc())
                         .limit(10)
                     )
-                ).tuples()
+                )
+                .tuples()
+                .all()
             )
         return GymDetail(self._to_summary(row), branches, owners, invites, supports)
 
@@ -239,8 +245,10 @@ class PlatformService:
         d = Dashboard()
         async with self.res.platform_db.global_transaction() as s:
             for status, count in (
-                await s.execute(select(Gym.status, func.count()).group_by(Gym.status))
-            ).tuples():
+                (await s.execute(select(Gym.status, func.count()).group_by(Gym.status)))
+                .tuples()
+                .all()
+            ):
                 d.gyms_by_status[status] = count
             d.gyms_total = sum(d.gyms_by_status.values())
             d.gyms_new_30d = int(
@@ -251,12 +259,16 @@ class PlatformService:
             )
             d.users_total = int(await s.scalar(select(func.count()).select_from(User)) or 0)
             for kind, count in (
-                await s.execute(
-                    select(GymUser.kind, func.count())
-                    .where(GymUser.status == "active")
-                    .group_by(GymUser.kind)
+                (
+                    await s.execute(
+                        select(GymUser.kind, func.count())
+                        .where(GymUser.status == "active")
+                        .group_by(GymUser.kind)
+                    )
                 )
-            ).tuples():
+                .tuples()
+                .all()
+            ):
                 if kind == GymUserKind.MEMBER:
                     d.members_active = count
                 elif kind == GymUserKind.TRAINER:
@@ -278,7 +290,9 @@ class PlatformService:
                     await s.execute(
                         select(month, func.count()).where(Gym.created_at >= since).group_by(month)
                     )
-                ).tuples()
+                )
+                .tuples()
+                .all()
             )
             cursor = since
             for _ in range(6):
@@ -309,7 +323,7 @@ class PlatformService:
                 .limit(page_size)
                 .offset((page - 1) * page_size)
             )
-            return [ActivityRow(log, g, a) for log, g, a in rows.tuples()], int(total or 0)
+            return [ActivityRow(log, g, a) for log, g, a in rows.tuples().all()], int(total or 0)
 
     # --- writes ------------------------------------------------------------------------
 

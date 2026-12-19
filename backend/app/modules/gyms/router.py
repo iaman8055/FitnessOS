@@ -227,7 +227,7 @@ async def support_sessions(ctx: Manager, res: Res) -> list[GymSupportAccessOut]:
                 expires_at=sup.expires_at,
                 ended_at=sup.ended_at,
             )
-            for sup, name in rows.tuples()
+            for sup, name in rows.tuples().all()
         ]
 
 

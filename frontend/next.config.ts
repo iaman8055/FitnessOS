@@ -8,8 +8,20 @@ const apiInternalUrl = process.env.API_INTERNAL_URL ?? "http://localhost:8000";
 // One id per build: names the service worker's caches, so a deploy replaces them (ADR-041).
 const buildId = process.env.APP_BUILD_ID || Date.now().toString(36);
 
+// `pnpm dev` only serves its dev assets to localhost; without this, a phone on the LAN or a
+// tunnel gets the HTML but no JavaScript, so nothing (sign-in included) works. Dev-only setting.
+const allowedDevOrigins = [
+  "192.168.*.*",
+  "10.*.*.*",
+  "*.trycloudflare.com",
+  "*.ngrok-free.app",
+  "*.ngrok-free.dev",
+  ...(process.env.DEV_ALLOWED_ORIGINS?.split(",").map((o) => o.trim()).filter(Boolean) ?? []),
+];
+
 const nextConfig: NextConfig = {
   output: "standalone",
+  allowedDevOrigins,
   poweredByHeader: false,
   reactStrictMode: true,
   generateBuildId: async () => buildId,

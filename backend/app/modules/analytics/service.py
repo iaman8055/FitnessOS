@@ -113,21 +113,25 @@ class AnalyticsService:
             sums: dict[tuple[int, int], list[int]] = defaultdict(lambda: [0, 0])
             today_hours: dict[int, list[int]] = defaultdict(lambda: [0, 0])
             for d, h, ci, pr in (
-                await s.execute(
-                    select(
-                        AttendanceHourlyStat.local_date,
-                        AttendanceHourlyStat.hour,
-                        func.sum(AttendanceHourlyStat.check_ins),
-                        func.sum(AttendanceHourlyStat.present_est),
+                (
+                    await s.execute(
+                        select(
+                            AttendanceHourlyStat.local_date,
+                            AttendanceHourlyStat.hour,
+                            func.sum(AttendanceHourlyStat.check_ins),
+                            func.sum(AttendanceHourlyStat.present_est),
+                        )
+                        .where(
+                            h_scope,
+                            AttendanceHourlyStat.local_date >= eff_start,
+                            AttendanceHourlyStat.local_date <= today,
+                        )
+                        .group_by(AttendanceHourlyStat.local_date, AttendanceHourlyStat.hour)
                     )
-                    .where(
-                        h_scope,
-                        AttendanceHourlyStat.local_date >= eff_start,
-                        AttendanceHourlyStat.local_date <= today,
-                    )
-                    .group_by(AttendanceHourlyStat.local_date, AttendanceHourlyStat.hour)
                 )
-            ).tuples():
+                .tuples()
+                .all()
+            ):
                 if d == today:
                     today_hours[int(h)] = [int(ci or 0), int(pr or 0)]
                 else:
@@ -152,7 +156,9 @@ class AnalyticsService:
                         )
                         .group_by(AttendanceDailyStat.local_date)
                     )
-                ).tuples()
+                )
+                .tuples()
+                .all()
             }
             # Distinct members can't be summed across branches/days: count them from the source.
             rec = and_(
@@ -172,7 +178,9 @@ class AnalyticsService:
                         .where(rec)
                         .group_by(AttendanceRecord.local_date)
                     )
-                ).tuples()
+                )
+                .tuples()
+                .all()
             )
             unique_total = int(
                 await s.scalar(
@@ -367,20 +375,24 @@ class AnalyticsService:
             sums: dict[tuple[int, int], int] = defaultdict(int)
             total = 0
             for d, h, ci, pr in (
-                await s.execute(
-                    select(
-                        AttendanceHourlyStat.local_date,
-                        AttendanceHourlyStat.hour,
-                        AttendanceHourlyStat.check_ins,
-                        AttendanceHourlyStat.present_est,
-                    ).where(
-                        AttendanceHourlyStat.gym_id == ctx.tenant_id,
-                        AttendanceHourlyStat.branch_id == branch.id,
-                        AttendanceHourlyStat.local_date >= eff_start,
-                        AttendanceHourlyStat.local_date <= end,
+                (
+                    await s.execute(
+                        select(
+                            AttendanceHourlyStat.local_date,
+                            AttendanceHourlyStat.hour,
+                            AttendanceHourlyStat.check_ins,
+                            AttendanceHourlyStat.present_est,
+                        ).where(
+                            AttendanceHourlyStat.gym_id == ctx.tenant_id,
+                            AttendanceHourlyStat.branch_id == branch.id,
+                            AttendanceHourlyStat.local_date >= eff_start,
+                            AttendanceHourlyStat.local_date <= end,
+                        )
                     )
                 )
-            ).tuples():
+                .tuples()
+                .all()
+            ):
                 sums[(d.weekday(), int(h))] += int(pr)
                 total += int(ci)
             if observed < MIN_MEMBER_DAYS or total < MIN_MEMBER_CHECK_INS:

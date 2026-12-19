@@ -87,7 +87,14 @@ def json_schema(model: type[BaseModel]) -> dict[str, Any]:
         if isinstance(node, dict):
             if "$ref" in node:
                 return walk(defs[node["$ref"].split("/")[-1]])
-            return {k: walk(v) for k, v in node.items() if k not in ("title", "default")}
+            out = {}
+            for k, v in node.items():
+                if k == "properties":
+                    # Keys here are field names (e.g. a day's ``title``), not annotations.
+                    out[k] = {name: walk(prop) for name, prop in v.items()}
+                elif k not in ("title", "default"):
+                    out[k] = walk(v)
+            return out
         if isinstance(node, list):
             return [walk(v) for v in node]
         return node

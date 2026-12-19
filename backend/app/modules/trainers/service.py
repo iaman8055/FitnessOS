@@ -94,7 +94,7 @@ async def member_trainers(
         )
         .order_by(TrainerAssignment.role, TrainerAssignment.starts_on)
     )
-    return [MemberTrainerRow(a, n) for a, n in rows.tuples()]
+    return [MemberTrainerRow(a, n) for a, n in rows.tuples().all()]
 
 
 class TrainerService:
@@ -177,7 +177,7 @@ class TrainerService:
             )
             if not include_disabled:
                 q = q.where(GymUser.status == GymUserStatus.ACTIVE)
-            return [TrainerRow(*r) for r in (await s.execute(q)).tuples()]
+            return [TrainerRow(*r) for r in (await s.execute(q)).tuples().all()]
 
     async def get_trainer(
         self, ctx: RequestContext, gym_user_id: uuid.UUID
@@ -210,7 +210,9 @@ class TrainerService:
                         )
                         .order_by(Member.first_name, Member.last_name)
                     )
-                ).tuples()
+                )
+                .tuples()
+                .all()
             )
             current = await self._current_terms(s, gym_id, [m.id for _, m in rows])
             return [ClientRow(a, m, current.get(m.id)) for a, m in rows]
@@ -418,7 +420,9 @@ class TrainerService:
                     .order_by(MemberNote.created_at.desc())
                     .limit(50)
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         )
 
     # --- PT sessions -------------------------------------------------------------------
@@ -468,7 +472,7 @@ class TrainerService:
             rows = await s.execute(q.order_by(TrainerSession.starts_at))
             return [
                 SessionRow(sess, tname or "", f"{fn} {ln or ''}".strip(), code)
-                for sess, tname, fn, ln, code in rows.tuples()
+                for sess, tname, fn, ln, code in rows.tuples().all()
             ]
 
     async def _check_overlap(

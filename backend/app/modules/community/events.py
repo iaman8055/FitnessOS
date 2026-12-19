@@ -61,7 +61,9 @@ class NoticeService:
                             )
                             .group_by(NoticeRead.notice_id)
                         )
-                    ).tuples()
+                    )
+                    .tuples()
+                    .all()
                 )
             mine = set(
                 await s.scalars(
@@ -232,15 +234,19 @@ class EventService:
         positions: dict[uuid.UUID, int] = {}
         if ids:
             for eid, status, n in (
-                await s.execute(
-                    select(EventRegistration.event_id, EventRegistration.status, func.count())
-                    .where(
-                        EventRegistration.gym_id == ctx.tenant_id,
-                        EventRegistration.event_id.in_(ids),
+                (
+                    await s.execute(
+                        select(EventRegistration.event_id, EventRegistration.status, func.count())
+                        .where(
+                            EventRegistration.gym_id == ctx.tenant_id,
+                            EventRegistration.event_id.in_(ids),
+                        )
+                        .group_by(EventRegistration.event_id, EventRegistration.status)
                     )
-                    .group_by(EventRegistration.event_id, EventRegistration.status)
                 )
-            ).tuples():
+                .tuples()
+                .all()
+            ):
                 counts[(eid, status)] = int(n)
             if member is not None:
                 for r in await s.scalars(
@@ -407,16 +413,20 @@ class EventService:
         async with self.res.db.tenant_transaction(ctx.tenant_id) as s:
             e = await self._event(s, ctx, event_id)
             rows = (
-                await s.execute(
-                    select(EventRegistration, Member)
-                    .join(Member, Member.id == EventRegistration.member_id)
-                    .where(
-                        EventRegistration.gym_id == ctx.tenant_id,
-                        EventRegistration.event_id == e.id,
+                (
+                    await s.execute(
+                        select(EventRegistration, Member)
+                        .join(Member, Member.id == EventRegistration.member_id)
+                        .where(
+                            EventRegistration.gym_id == ctx.tenant_id,
+                            EventRegistration.event_id == e.id,
+                        )
+                        .order_by(EventRegistration.status, EventRegistration.queued_at)
                     )
-                    .order_by(EventRegistration.status, EventRegistration.queued_at)
                 )
-            ).tuples()
+                .tuples()
+                .all()
+            )
             return [
                 {
                     "id": r.id,

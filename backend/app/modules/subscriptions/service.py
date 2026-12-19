@@ -490,7 +490,9 @@ class SubscriptionService:
                             GymSubscription.status.in_(OPEN_STATUSES)
                         )
                     )
-                ).tuples()
+                )
+                .tuples()
+                .all()
             )
         for sub_id, gym_id in candidates:
             try:

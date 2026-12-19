@@ -128,7 +128,9 @@ async def list_payments(
                     .limit(page_size)
                     .offset((page - 1) * page_size)
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         )
         allocs: dict[uuid.UUID, list[PaymentAllocation]] = {}
         if rows:
@@ -216,7 +218,9 @@ async def receipt_pdf(
                         PaymentAllocation.payment_id == payment.id,
                     )
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         ]
         pdf = render_receipt(
             ReceiptData(

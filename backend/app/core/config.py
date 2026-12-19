@@ -92,9 +92,18 @@ class Settings(BaseSettings):
     public_app_url: str = "http://localhost:8080"
 
     # --- AI drafts (Phase 10) --------------------------------------------------------------
-    # gemini | fake (dev/test: deterministic drafts from the catalog) | disabled
-    ai_provider: Literal["gemini", "fake", "disabled"] = "fake"
+    # gemini | nvidia | fake (dev/test: deterministic drafts from the catalog) | disabled
+    ai_provider: Literal["gemini", "nvidia", "fake", "disabled"] = "fake"
     gemini_api_key: SecretStr | None = None
+    # NVIDIA API Catalog (build.nvidia.com) key "nvapi-..."; or a self-hosted NIM's base URL.
+    nvidia_api_key: SecretStr | None = None
+    nvidia_base_url: str = "https://integrate.api.nvidia.com/v1"
+
+    # --- Exercise tutorials --------------------------------------------------------------
+    # YouTube Data API v3 key (Google Cloud > APIs > YouTube Data API v3). Optional: with it, the
+    # member app embeds a tutorial video per exercise (looked up once, cached); without it,
+    # members get a YouTube search link. Server-side only.
+    youtube_api_key: SecretStr | None = None
     ai_model: str = "gemini-2.5-flash"
     ai_timeout_seconds: float = 90.0
     ai_temperature: float = 0.4
@@ -150,6 +159,10 @@ class Settings(BaseSettings):
 
     @field_validator(
         "gemini_api_key",
+        "nvidia_api_key",
+        "youtube_api_key",
+        "smtp_username",
+        "smtp_password",
         "whatsapp_app_secret",
         "whatsapp_verify_token",
         "integration_encryption_keys",
@@ -166,6 +179,10 @@ class Settings(BaseSettings):
     def _production_guards(self) -> "Settings":
         # Parse eagerly so a malformed keyring fails at startup, not on the first login.
         self.signing_keys()
+        if self.ai_provider == "gemini" and self.gemini_api_key is None:
+            raise ValueError("GEMINI_API_KEY is required when AI_PROVIDER=gemini")
+        if self.ai_provider == "nvidia" and self.nvidia_api_key is None:
+            raise ValueError("NVIDIA_API_KEY is required when AI_PROVIDER=nvidia")
         if self.is_production:
             if self.email_backend != "smtp":
                 raise ValueError(
@@ -173,8 +190,6 @@ class Settings(BaseSettings):
                 )
             if self.ai_provider == "fake":
                 raise ValueError("AI_PROVIDER=fake is for development and tests only")
-            if self.ai_provider == "gemini" and self.gemini_api_key is None:
-                raise ValueError("GEMINI_API_KEY is required when AI_PROVIDER=gemini")
             if self.whatsapp_provider == "fake":
                 raise ValueError("WHATSAPP_PROVIDER=fake is for development and tests only")
             if self.whatsapp_provider == "meta" and (

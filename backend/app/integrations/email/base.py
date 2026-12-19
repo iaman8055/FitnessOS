@@ -31,7 +31,12 @@ class SmtpEmailSender:
 
     def _send_sync(self, message: OutgoingEmail) -> None:
         msg = EmailMessage()
-        msg["From"] = self._s.email_from
+        # Blank EMAIL_FROM: send as the SMTP account (Gmail rewrites other addresses to it anyway).
+        sender = (
+            self._s.email_from.strip()
+            or f"FitnessOS <{self._s.smtp_username or 'no-reply@localhost'}>"
+        )
+        msg["From"] = sender
         msg["To"] = message.to
         msg["Subject"] = message.subject
         msg.set_content(message.text)

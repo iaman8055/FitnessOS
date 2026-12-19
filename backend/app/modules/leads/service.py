@@ -196,12 +196,14 @@ class LeadService:
                         ),
                     )
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         )
         branches = dict(
-            (
-                await s.execute(select(Branch.id, Branch.name).where(Branch.gym_id == gym_id))
-            ).tuples()
+            (await s.execute(select(Branch.id, Branch.name).where(Branch.gym_id == gym_id)))
+            .tuples()
+            .all()
         )
         names = await staff_names(s, gym_id, {x.assigned_to for x in leads})
         convs = {
@@ -217,7 +219,9 @@ class LeadService:
                         WhatsAppConversation.lead_id.in_([x.id for x in leads]),
                     )
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         }
         out = []
         for x in leads:
@@ -413,7 +417,9 @@ class LeadService:
                     await s.execute(
                         select(all_leads.c.status, func.count()).group_by(all_leads.c.status)
                     )
-                ).tuples()
+                )
+                .tuples()
+                .all()
             )
             columns: list[PipelineColumn] = []
             recent = now - timedelta(days=CLOSED_RECENT_DAYS)
@@ -462,7 +468,9 @@ class LeadService:
                         .where(sub.c.created_at >= since)
                         .group_by(sub.c.source)
                     )
-                ).tuples()
+                )
+                .tuples()
+                .all()
             )
             return PipelineOut(
                 columns=columns,
@@ -514,7 +522,7 @@ class LeadService:
                         LeadFollowup.assigned_to.is_(None) & (Lead.assigned_to == ctx.gym_user_id),
                     )
                 )
-            rows = [(f, lead) for f, lead in (await s.execute(query)).tuples()]
+            rows = [(f, lead) for f, lead in (await s.execute(query)).tuples().all()]
             return await self._followup_outs(s, gym_id, rows)
 
     async def assignees(self, ctx: RequestContext) -> list[AssigneeOut]:
@@ -532,7 +540,7 @@ class LeadService:
             )
             return [
                 AssigneeOut(gym_user_id=gid, name=name, kind=kind)
-                for gid, name, kind in rows.tuples()
+                for gid, name, kind in rows.tuples().all()
             ]
 
     async def detail(self, ctx: RequestContext, lead_id: uuid.UUID) -> LeadDetailOut:

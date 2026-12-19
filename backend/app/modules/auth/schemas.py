@@ -57,6 +57,7 @@ class CurrentGymOut(BaseModel):
     kind: Literal["owner", "staff", "trainer", "member", "support"]
     gym_user_id: uuid.UUID | None
     brand_color: str | None = None
+    logo_url: str | None = None
 
 
 class SupportSessionOut(BaseModel):

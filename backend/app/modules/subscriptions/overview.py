@@ -128,7 +128,7 @@ async def invoices_with_paid(
         .limit(limit)
         .offset(offset)
     )
-    return [InvoiceRow(inv, int(p)) for inv, p in rows.tuples()], int(total or 0)
+    return [InvoiceRow(inv, int(p)) for inv, p in rows.tuples().all()], int(total or 0)
 
 
 async def overview(

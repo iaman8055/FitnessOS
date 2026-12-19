@@ -297,3 +297,30 @@ class MyWorkoutOut(BaseModel):
     last_completed: dict[str, date]
     last_performance: list[LastPerformance]
     workouts_last_30_days: int
+
+
+class TutorialVideo(BaseModel):
+    provider: Literal["youtube", "link"]
+    source: Literal["gym", "youtube_search"] = Field(
+        description="gym = the exercise's own video; youtube_search = found automatically"
+    )
+    video_id: str | None
+    embed_url: str | None
+    watch_url: str
+    thumbnail_url: str | None
+    title: str | None
+    channel: str | None
+
+
+class ExerciseTutorialOut(BaseModel):
+    exercise_id: uuid.UUID
+    name: str
+    category: str
+    difficulty: str
+    primary_muscle: str
+    secondary_muscles: list[str]
+    equipment: list[str]
+    is_unilateral: bool
+    instructions: list[str]
+    video: TutorialVideo | None
+    search_url: str = Field(description="YouTube search for tutorials on this exercise")

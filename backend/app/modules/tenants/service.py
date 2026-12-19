@@ -160,7 +160,7 @@ async def list_memberships(session: AsyncSession, user_id: uuid.UUID) -> list[Me
             kind=gu.kind,
             status=gu.status,
         )
-        for gu, g in rows.tuples()
+        for gu, g in rows.tuples().all()
     ]
 
 

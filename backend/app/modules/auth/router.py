@@ -29,6 +29,7 @@ from app.modules.auth.schemas import (
 from app.modules.auth.service import AuthService, Client, InvalidRefreshError, TokenBundle
 from app.modules.auth.signup import SignupConfig, SignupRequest, signup_config
 from app.modules.auth.signup import register_gym as do_register
+from app.modules.gyms.branding import logo_url
 from app.security.context import RequestContext, authenticated, public
 
 router = APIRouter(tags=["auth"])
@@ -165,6 +166,7 @@ async def me(ctx: Ctx, res: Res) -> MeResponse:
             kind="support" if data.support else membership.kind,  # type: ignore[union-attr]
             gym_user_id=None if data.support else membership.gym_user_id,  # type: ignore[union-attr]
             brand_color=data.gym.brand_color,
+            logo_url=logo_url(data.gym),
         )
     return MeResponse(
         user=UserOut(

@@ -39,9 +39,9 @@ async def run_all(res: Resources) -> dict[str, int]:
     totals = {"gyms": 0, "notices": 0, "notice_recipients": 0, "followups": 0}
     async with res.db.global_transaction() as s:
         gyms = list(
-            (
-                await s.execute(select(Gym.id, Gym.timezone).where(Gym.status != GymStatus.CLOSED))
-            ).tuples()
+            (await s.execute(select(Gym.id, Gym.timezone).where(Gym.status != GymStatus.CLOSED)))
+            .tuples()
+            .all()
         )
     for gym_id, tz in gyms:
         try:
@@ -135,7 +135,9 @@ async def _followups(res: Resources, gym_id: uuid.UUID, timezone: str) -> int:
                     .limit(FOLLOWUP_BATCH)
                     .with_for_update(of=LeadFollowup, skip_locked=True)
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         )
         for f, lead_name in rows:
             f.notified_at = now

@@ -51,14 +51,20 @@ async def payments_report(
         r = PaymentsReport(currency=gym.currency)
         base = and_(Payment.gym_id == gym_id, Payment.paid_at >= lo, Payment.paid_at < hi)
         for status, count, total in (
-            await s.execute(
-                select(
-                    Payment.status, func.count(), func.coalesce(func.sum(Payment.amount_minor), 0)
+            (
+                await s.execute(
+                    select(
+                        Payment.status,
+                        func.count(),
+                        func.coalesce(func.sum(Payment.amount_minor), 0),
+                    )
+                    .where(base)
+                    .group_by(Payment.status)
                 )
-                .where(base)
-                .group_by(Payment.status)
             )
-        ).tuples():
+            .tuples()
+            .all()
+        ):
             if status == "recorded":
                 r.payments, r.collected_minor = count, int(total)
             else:
@@ -71,7 +77,9 @@ async def payments_report(
                     .where(base, Payment.status == "recorded")
                     .group_by(Payment.method)
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         }
         day = func.date(func.timezone(gym.timezone, Payment.paid_at))
         per_day: dict[date, int] = dict(
@@ -81,7 +89,9 @@ async def payments_report(
                     .where(base, Payment.status == "recorded")
                     .group_by(day)
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         )
         cursor = start
         while cursor <= end:
@@ -133,7 +143,9 @@ async def memberships_report(
                     .group_by(MemberSubscription.plan_name)
                     .order_by(func.count().desc())
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         ]
         r.cancelled = int(
             await s.scalar(

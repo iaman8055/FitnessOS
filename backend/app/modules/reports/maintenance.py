@@ -32,7 +32,9 @@ async def maintain(res: Resources) -> dict[str, int]:
                         ReportExport.created_at > now - timedelta(hours=6),
                     )
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         )
         stuck = await s.execute(
             update(ReportExport)

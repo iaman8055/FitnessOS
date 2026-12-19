@@ -1,27 +1,63 @@
 "use client";
 
-import { ArrowLeft, Ban, LifeBuoy, Pencil, PlayCircle, UserPlus } from "lucide-react";
+import {
+  ArrowLeft,
+  Ban,
+  LifeBuoy,
+  Pencil,
+  PlayCircle,
+  UserPlus,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
-import { DefinitionList, Pagination, StatCard, Table, Td, Th } from "@/components/data/data";
+import { GymMark } from "@/components/layouts/gym-brand";
+import {
+  DefinitionList,
+  Pagination,
+  StatCard,
+  Table,
+  Td,
+  Th,
+} from "@/components/data/data";
 import { FormField } from "@/components/forms/form-field";
 import { ErrorState } from "@/components/states/error-state";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Field, Select, Textarea } from "@/components/ui/controls";
 import { Dialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api/errors";
 import { useAuth } from "@/lib/auth/auth-provider";
-import { formatDate, formatDateTime, formatRelative, humanize, statusTone } from "@/lib/format";
+import {
+  formatDate,
+  formatDateTime,
+  formatRelative,
+  humanize,
+  statusTone,
+} from "@/lib/format";
 
-import { startSupportSession, useActivity, useGym, useInviteOwner, useSetGymStatus, useUpdateGym, type GymDetail } from "./api";
+import {
+  startSupportSession,
+  useActivity,
+  useGym,
+  useInviteOwner,
+  useSetGymStatus,
+  useUpdateGym,
+  type GymDetail,
+} from "./api";
 import { GymSubscriptionPanel } from "@/features/billing/gym-subscription-panel";
 
+import { GymBrandingCard } from "./gym-branding";
 import { TIMEZONES } from "./gym-create-form";
 
 function errorText(e: unknown): string {
@@ -30,7 +66,9 @@ function errorText(e: unknown): string {
 
 export function GymDetailView({ gymId }: { gymId: string }) {
   const { data: gym, error, isPending, refetch } = useGym(gymId);
-  const [dialog, setDialog] = useState<null | "edit" | "status" | "owner" | "support">(null);
+  const [dialog, setDialog] = useState<
+    null | "edit" | "status" | "owner" | "support"
+  >(null);
 
   if (isPending) {
     return (
@@ -46,7 +84,13 @@ export function GymDetailView({ gymId }: { gymId: string }) {
     );
   }
   if (error) {
-    return <ErrorState error={error} title="Couldn't load this gym" onRetry={() => void refetch()} />;
+    return (
+      <ErrorState
+        error={error}
+        title="Couldn't load this gym"
+        onRetry={() => void refetch()}
+      />
+    );
   }
 
   const suspended = gym.status === "suspended";
@@ -54,12 +98,21 @@ export function GymDetailView({ gymId }: { gymId: string }) {
 
   return (
     <div className="space-y-6">
-      <Link href="/platform/gyms" className="inline-flex items-center gap-1 text-sm font-medium text-accent-text hover:underline">
+      <Link
+        href="/platform/gyms"
+        className="inline-flex items-center gap-1 text-sm font-medium text-accent-text hover:underline"
+      >
         <ArrowLeft aria-hidden className="size-4" /> Gyms
       </Link>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
+            <GymMark
+              name={gym.name}
+              logoUrl={gym.logo_url}
+              brandColor={gym.brand_color}
+              size="md"
+            />
             <h1 className="text-2xl font-bold leading-8">{gym.name}</h1>
             <Badge tone={statusTone(gym.status)}>{humanize(gym.status)}</Badge>
           </div>
@@ -74,16 +127,21 @@ export function GymDetailView({ gymId }: { gymId: string }) {
           <Button variant="secondary" onClick={() => setDialog("support")}>
             <LifeBuoy aria-hidden /> Support session
           </Button>
-          <Button variant={suspended ? "accent" : "destructive"} onClick={() => setDialog("status")}>
-            {suspended ? <PlayCircle aria-hidden /> : <Ban aria-hidden />} {suspended ? "Reactivate" : "Suspend"}
+          <Button
+            variant={suspended ? "accent" : "destructive"}
+            onClick={() => setDialog("status")}
+          >
+            {suspended ? <PlayCircle aria-hidden /> : <Ban aria-hidden />}{" "}
+            {suspended ? "Reactivate" : "Suspend"}
           </Button>
         </div>
       </div>
 
       {suspended && (
         <Alert tone="danger">
-          Suspended {formatDateTime(gym.status_changed_at)}: {gym.status_reason}. Members and trainers can&apos;t sign in; owners
-          and staff have read-only access.
+          Suspended {formatDateTime(gym.status_changed_at)}: {gym.status_reason}
+          . Members and trainers can&apos;t sign in; owners and staff have
+          read-only access.
         </Alert>
       )}
 
@@ -93,6 +151,8 @@ export function GymDetailView({ gymId }: { gymId: string }) {
         <StatCard label="Trainers" value={gym.trainer_count} />
         <StatCard label="Active branches" value={gym.branch_count} />
       </div>
+
+      <GymBrandingCard gym={gym} />
 
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
@@ -117,36 +177,63 @@ export function GymDetailView({ gymId }: { gymId: string }) {
           <CardHeader className="flex-row items-start justify-between">
             <div>
               <CardTitle>Owners</CardTitle>
-              <CardDescription>People with full access to this gym.</CardDescription>
+              <CardDescription>
+                People with full access to this gym.
+              </CardDescription>
             </div>
-            <Button size="sm" variant="secondary" onClick={() => setDialog("owner")}>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={() => setDialog("owner")}
+            >
               <UserPlus aria-hidden /> Invite owner
             </Button>
           </CardHeader>
           <CardContent className="space-y-3">
-            {gym.owners.length === 0 && gym.pending_owner_invitations.length === 0 && (
-              <p className="text-sm text-text-muted">No owner yet. Invite one so the gym can be managed.</p>
-            )}
+            {gym.owners.length === 0 &&
+              gym.pending_owner_invitations.length === 0 && (
+                <p className="text-sm text-text-muted">
+                  No owner yet. Invite one so the gym can be managed.
+                </p>
+              )}
             <ul className="divide-y divide-border">
               {gym.owners.map((o) => (
-                <li key={o.user_id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                <li
+                  key={o.user_id}
+                  className="flex items-center justify-between gap-3 py-2 text-sm"
+                >
                   <div className="min-w-0">
                     <p className="truncate font-medium">{o.full_name}</p>
-                    <p className="truncate text-xs text-text-muted">{o.email}</p>
+                    <p className="truncate text-xs text-text-muted">
+                      {o.email}
+                    </p>
                   </div>
                   <span className="text-xs text-text-muted">
-                    {o.last_login_at ? `Last sign-in ${formatRelative(o.last_login_at)}` : "Never signed in"}
+                    {o.last_login_at
+                      ? `Last sign-in ${formatRelative(o.last_login_at)}`
+                      : "Never signed in"}
                   </span>
                 </li>
               ))}
               {gym.pending_owner_invitations.map((i) => (
-                <li key={i.id} className="flex items-center justify-between gap-3 py-2 text-sm">
+                <li
+                  key={i.id}
+                  className="flex items-center justify-between gap-3 py-2 text-sm"
+                >
                   <div className="min-w-0">
                     <p className="truncate font-medium">{i.full_name}</p>
-                    <p className="truncate text-xs text-text-muted">{i.email}</p>
+                    <p className="truncate text-xs text-text-muted">
+                      {i.email}
+                    </p>
                   </div>
-                  <Badge tone={new Date(i.expires_at) < new Date() ? "warning" : "info"}>
-                    {new Date(i.expires_at) < new Date() ? "Invite expired" : "Invited"}
+                  <Badge
+                    tone={
+                      new Date(i.expires_at) < new Date() ? "warning" : "info"
+                    }
+                  >
+                    {new Date(i.expires_at) < new Date()
+                      ? "Invite expired"
+                      : "Invited"}
                   </Badge>
                 </li>
               ))}
@@ -161,12 +248,20 @@ export function GymDetailView({ gymId }: { gymId: string }) {
           <CardContent>
             <ul className="divide-y divide-border">
               {gym.branches.map((b) => (
-                <li key={b.id} className="flex items-center justify-between py-2 text-sm">
+                <li
+                  key={b.id}
+                  className="flex items-center justify-between py-2 text-sm"
+                >
                   <span>
-                    <span className="font-medium">{b.name}</span> <span className="text-text-muted">· {b.code}</span>
-                    {b.city && <span className="text-text-muted"> · {b.city}</span>}
+                    <span className="font-medium">{b.name}</span>{" "}
+                    <span className="text-text-muted">· {b.code}</span>
+                    {b.city && (
+                      <span className="text-text-muted"> · {b.city}</span>
+                    )}
                   </span>
-                  <Badge tone={statusTone(b.status)}>{humanize(b.status)}</Badge>
+                  <Badge tone={statusTone(b.status)}>
+                    {humanize(b.status)}
+                  </Badge>
                 </li>
               ))}
             </ul>
@@ -176,7 +271,9 @@ export function GymDetailView({ gymId }: { gymId: string }) {
         <Card>
           <CardHeader>
             <CardTitle>Support sessions</CardTitle>
-            <CardDescription>Every platform access to this gym, with its reason.</CardDescription>
+            <CardDescription>
+              Every platform access to this gym, with its reason.
+            </CardDescription>
           </CardHeader>
           <CardContent>
             {gym.support_sessions.length === 0 ? (
@@ -187,12 +284,18 @@ export function GymDetailView({ gymId }: { gymId: string }) {
                   <li key={s.id} className="space-y-0.5 py-2 text-sm">
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-medium">{s.admin_name}</span>
-                      <Badge tone={s.mode === "write" ? "warning" : "neutral"}>{s.mode}</Badge>
+                      <Badge tone={s.mode === "write" ? "warning" : "neutral"}>
+                        {s.mode}
+                      </Badge>
                     </div>
                     <p className="text-text-muted">{s.reason}</p>
                     <p className="text-xs text-text-muted">
                       {formatDateTime(s.created_at)} ·{" "}
-                      {s.ended_at ? `ended (${humanize(s.end_reason ?? "ended")})` : new Date(s.expires_at) < new Date() ? "expired" : "open"}
+                      {s.ended_at
+                        ? `ended (${humanize(s.end_reason ?? "ended")})`
+                        : new Date(s.expires_at) < new Date()
+                          ? "expired"
+                          : "open"}
                     </p>
                   </li>
                 ))}
@@ -208,7 +311,11 @@ export function GymDetailView({ gymId }: { gymId: string }) {
 
       <EditGymDialog open={dialog === "edit"} onClose={close} gym={gym} />
       <StatusDialog open={dialog === "status"} onClose={close} gym={gym} />
-      <InviteOwnerDialog open={dialog === "owner"} onClose={close} gymId={gymId} />
+      <InviteOwnerDialog
+        open={dialog === "owner"}
+        onClose={close}
+        gymId={gymId}
+      />
       <SupportDialog open={dialog === "support"} onClose={close} gym={gym} />
     </div>
   );
@@ -221,7 +328,9 @@ function GymActivity({ gymId }: { gymId: string }) {
     <Card>
       <CardHeader>
         <CardTitle>Activity</CardTitle>
-        <CardDescription>Audit log for this gym (sign-ins, invitations, changes).</CardDescription>
+        <CardDescription>
+          Audit log for this gym (sign-ins, invitations, changes).
+        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
         {isPending ? (
@@ -243,7 +352,9 @@ function GymActivity({ gymId }: { gymId: string }) {
               <tbody>
                 {data.items.map((a) => (
                   <tr key={a.id}>
-                    <Td className="whitespace-nowrap text-text-muted">{formatDateTime(a.created_at)}</Td>
+                    <Td className="whitespace-nowrap text-text-muted">
+                      {formatDateTime(a.created_at)}
+                    </Td>
                     <Td>
                       {humanize(a.action)}
                       {a.support_session_id && (
@@ -257,7 +368,12 @@ function GymActivity({ gymId }: { gymId: string }) {
                 ))}
               </tbody>
             </Table>
-            <Pagination page={data.page} pageSize={data.page_size} total={data.total} onPage={setPage} />
+            <Pagination
+              page={data.page}
+              pageSize={data.page_size}
+              total={data.total}
+              onPage={setPage}
+            />
           </>
         )}
       </CardContent>
@@ -265,7 +381,15 @@ function GymActivity({ gymId }: { gymId: string }) {
   );
 }
 
-function EditGymDialog({ open, onClose, gym }: { open: boolean; onClose: () => void; gym: GymDetail }) {
+function EditGymDialog({
+  open,
+  onClose,
+  gym,
+}: {
+  open: boolean;
+  onClose: () => void;
+  gym: GymDetail;
+}) {
   const update = useUpdateGym(gym.id);
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -279,18 +403,43 @@ function EditGymDialog({ open, onClose, gym }: { open: boolean; onClose: () => v
         timezone: text("timezone"),
         contact_email: text("contact_email") || null,
         contact_phone: text("contact_phone") || null,
-        settings: { date_format: text("date_format") as GymDetail["settings"]["date_format"] },
+        settings: {
+          date_format: text(
+            "date_format",
+          ) as GymDetail["settings"]["date_format"],
+        },
       },
       { onSuccess: onClose },
     );
   };
   return (
-    <Dialog open={open} onClose={onClose} title="Edit gym" description="Changes are audited.">
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Edit gym"
+      description="Changes are audited."
+    >
       <form onSubmit={submit} className="space-y-4">
         {update.error && <Alert tone="danger">{errorText(update.error)}</Alert>}
-        <FormField label="Name" name="name" defaultValue={gym.name} required minLength={2} />
-        <FormField label="Web address" name="slug" defaultValue={gym.slug} required pattern="[a-z0-9]+(-[a-z0-9]+)*" />
-        <FormField label="Legal name" name="legal_name" defaultValue={gym.legal_name ?? ""} />
+        <FormField
+          label="Name"
+          name="name"
+          defaultValue={gym.name}
+          required
+          minLength={2}
+        />
+        <FormField
+          label="Web address"
+          name="slug"
+          defaultValue={gym.slug}
+          required
+          pattern="[a-z0-9]+(-[a-z0-9]+)*"
+        />
+        <FormField
+          label="Legal name"
+          name="legal_name"
+          defaultValue={gym.legal_name ?? ""}
+        />
         <Field label="Time zone">
           {(id) => (
             <Select id={id} name="timezone" defaultValue={gym.timezone}>
@@ -302,15 +451,29 @@ function EditGymDialog({ open, onClose, gym }: { open: boolean; onClose: () => v
         </Field>
         <Field label="Date format">
           {(id) => (
-            <Select id={id} name="date_format" defaultValue={gym.settings.date_format}>
+            <Select
+              id={id}
+              name="date_format"
+              defaultValue={gym.settings.date_format}
+            >
               <option>DD/MM/YYYY</option>
               <option>MM/DD/YYYY</option>
               <option>YYYY-MM-DD</option>
             </Select>
           )}
         </Field>
-        <FormField label="Contact email" name="contact_email" type="email" defaultValue={gym.contact_email ?? ""} />
-        <FormField label="Contact phone" name="contact_phone" type="tel" defaultValue={gym.contact_phone ?? ""} />
+        <FormField
+          label="Contact email"
+          name="contact_email"
+          type="email"
+          defaultValue={gym.contact_email ?? ""}
+        />
+        <FormField
+          label="Contact phone"
+          name="contact_phone"
+          type="tel"
+          defaultValue={gym.contact_phone ?? ""}
+        />
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
@@ -324,7 +487,15 @@ function EditGymDialog({ open, onClose, gym }: { open: boolean; onClose: () => v
   );
 }
 
-function StatusDialog({ open, onClose, gym }: { open: boolean; onClose: () => void; gym: GymDetail }) {
+function StatusDialog({
+  open,
+  onClose,
+  gym,
+}: {
+  open: boolean;
+  onClose: () => void;
+  gym: GymDetail;
+}) {
   const setStatus = useSetGymStatus(gym.id);
   const suspend = gym.status !== "suspended";
   const [reason, setReason] = useState("");
@@ -354,16 +525,35 @@ function StatusDialog({ open, onClose, gym }: { open: boolean; onClose: () => vo
         }}
         className="space-y-4"
       >
-        {setStatus.error && <Alert tone="danger">{errorText(setStatus.error)}</Alert>}
+        {setStatus.error && (
+          <Alert tone="danger">{errorText(setStatus.error)}</Alert>
+        )}
         <Field label="Reason (recorded in the audit log)">
-          {(id) => <Textarea id={id} required minLength={3} maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />}
+          {(id) => (
+            <Textarea
+              id={id}
+              required
+              minLength={3}
+              maxLength={500}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+            />
+          )}
         </Field>
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" variant={suspend ? "destructive" : "accent"} disabled={setStatus.isPending || reason.trim().length < 3}>
-            {setStatus.isPending ? "Saving…" : suspend ? "Suspend gym" : "Reactivate gym"}
+          <Button
+            type="submit"
+            variant={suspend ? "destructive" : "accent"}
+            disabled={setStatus.isPending || reason.trim().length < 3}
+          >
+            {setStatus.isPending
+              ? "Saving…"
+              : suspend
+                ? "Suspend gym"
+                : "Reactivate gym"}
           </Button>
         </div>
       </form>
@@ -371,16 +561,32 @@ function StatusDialog({ open, onClose, gym }: { open: boolean; onClose: () => vo
   );
 }
 
-function InviteOwnerDialog({ open, onClose, gymId }: { open: boolean; onClose: () => void; gymId: string }) {
+function InviteOwnerDialog({
+  open,
+  onClose,
+  gymId,
+}: {
+  open: boolean;
+  onClose: () => void;
+  gymId: string;
+}) {
   const invite = useInviteOwner(gymId);
   return (
-    <Dialog open={open} onClose={onClose} title="Invite an owner" description="Re-inviting an email replaces its previous link.">
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title="Invite an owner"
+      description="Re-inviting an email replaces its previous link."
+    >
       <form
         onSubmit={(e) => {
           e.preventDefault();
           const f = new FormData(e.currentTarget);
           invite.mutate(
-            { full_name: String(f.get("full_name")).trim(), email: String(f.get("email")).trim() },
+            {
+              full_name: String(f.get("full_name")).trim(),
+              email: String(f.get("email")).trim(),
+            },
             { onSuccess: onClose },
           );
         }}
@@ -402,7 +608,15 @@ function InviteOwnerDialog({ open, onClose, gymId }: { open: boolean; onClose: (
   );
 }
 
-function SupportDialog({ open, onClose, gym }: { open: boolean; onClose: () => void; gym: GymDetail }) {
+function SupportDialog({
+  open,
+  onClose,
+  gym,
+}: {
+  open: boolean;
+  onClose: () => void;
+  gym: GymDetail;
+}) {
   const { adoptTokens } = useAuth();
   const router = useRouter();
   const [pending, setPending] = useState(false);
@@ -436,8 +650,20 @@ function SupportDialog({ open, onClose, gym }: { open: boolean; onClose: () => v
         className="space-y-4"
       >
         {error && <Alert tone="danger">{error}</Alert>}
-        <Field label="Reason" hint="At least 10 characters, e.g. the ticket number and what you're checking.">
-          {(id, d) => <Textarea id={id} aria-describedby={d} name="reason" required minLength={10} maxLength={500} />}
+        <Field
+          label="Reason"
+          hint="At least 10 characters, e.g. the ticket number and what you're checking."
+        >
+          {(id, d) => (
+            <Textarea
+              id={id}
+              aria-describedby={d}
+              name="reason"
+              required
+              minLength={10}
+              maxLength={500}
+            />
+          )}
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Access">
@@ -463,7 +689,8 @@ function SupportDialog({ open, onClose, gym }: { open: boolean; onClose: () => v
             Cancel
           </Button>
           <Button type="submit" disabled={pending}>
-            <LifeBuoy aria-hidden /> {pending ? "Opening…" : "Start support session"}
+            <LifeBuoy aria-hidden />{" "}
+            {pending ? "Opening…" : "Start support session"}
           </Button>
         </div>
       </form>

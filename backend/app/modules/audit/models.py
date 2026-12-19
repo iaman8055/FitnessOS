@@ -21,7 +21,7 @@ class AuditLog(UUIDPrimaryKeyMixin, CreatedAtMixin, Base):
     __tenant_scoped__ = True  # RLS-protected (nullable gym_id variant)
     # No INSERT ... RETURNING: Postgres checks RETURNED rows against the SELECT policy, which
     # only shows the bound gym's rows, so platform-level rows (gym_id NULL) would be rejected.
-    __mapper_args__ = {"eager_defaults": False}
+    __mapper_args__ = {"eager_defaults": False}  # noqa: RUF012
     __table_args__ = (
         Index("ix_audit_logs_gym_id_created_at", "gym_id", text("created_at DESC")),
         Index("ix_audit_logs_actor_user_id_created_at", "actor_user_id", text("created_at DESC")),

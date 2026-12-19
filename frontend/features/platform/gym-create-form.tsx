@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Building2, MailCheck } from "lucide-react";
+import { ArrowLeft, Building2, MailCheck, Palette } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
@@ -11,16 +11,33 @@ import { PageHeader } from "@/components/data/data";
 import { FormField } from "@/components/forms/form-field";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import { Field, Select } from "@/components/ui/controls";
 import { applyApiError } from "@/lib/api/form-errors";
 
 import { usePlans } from "@/features/billing/api";
 import { formatMoney, INTERVAL_LABEL } from "@/lib/money";
 
-import { useCreateGym } from "./api";
+import { api, unwrap } from "@/lib/api/client";
+import { ApiError } from "@/lib/api/errors";
 
-export const TIMEZONES = ["Asia/Kolkata", "Asia/Dubai", "Asia/Singapore", "Europe/London", "America/New_York", "UTC"];
+import { uploadGymLogo, useCreateGym } from "./api";
+import { BrandingPicker } from "./gym-branding";
+
+export const TIMEZONES = [
+  "Asia/Kolkata",
+  "Asia/Dubai",
+  "Asia/Singapore",
+  "Europe/London",
+  "America/New_York",
+  "UTC",
+];
 
 const slugify = (v: string) =>
   v
@@ -34,7 +51,10 @@ const schema = z.object({
   slug: z
     .string()
     .trim()
-    .regex(/^([a-z0-9]+(-[a-z0-9]+)*)?$/, "Lowercase letters, numbers and single hyphens")
+    .regex(
+      /^([a-z0-9]+(-[a-z0-9]+)*)?$/,
+      "Lowercase letters, numbers and single hyphens",
+    )
     .max(63),
   legal_name: z.string().trim().max(200),
   timezone: z.string(),
@@ -53,6 +73,44 @@ type Values = z.infer<typeof schema>;
 export function GymCreateForm() {
   const create = useCreateGym();
   const [formError, setFormError] = useState("");
+  const [logo, setLogo] = useState<{ file: File; preview: string } | null>(
+    null,
+  );
+  const logoFile = logo?.file ?? null;
+  const pickLogo = (file: File | null) => {
+    if (logo) URL.revokeObjectURL(logo.preview);
+    setLogo(file ? { file, preview: URL.createObjectURL(file) } : null);
+  };
+  const [brandColor, setBrandColor] = useState<string | null>(null);
+  const [branding, setBranding] = useState<
+    { state: "idle" | "saving" | "done" } | { state: "failed"; message: string }
+  >({
+    state: "idle",
+  });
+
+  /** Branding is applied once the gym exists; a failure here doesn't undo the registration. */
+  const applyBranding = async (gymId: string) => {
+    if (!logoFile && !brandColor) return;
+    setBranding({ state: "saving" });
+    try {
+      if (brandColor) {
+        unwrap(
+          await api.PATCH("/api/v1/platform/gyms/{gym_id}", {
+            params: { path: { gym_id: gymId } },
+            body: { brand_color: brandColor },
+          }),
+        );
+      }
+      if (logoFile) await uploadGymLogo(gymId, logoFile);
+      setBranding({ state: "done" });
+    } catch (e) {
+      setBranding({
+        state: "failed",
+        message:
+          e instanceof ApiError ? e.detail : "Couldn't save the branding.",
+      });
+    }
+  };
   const {
     register,
     handleSubmit,
@@ -101,12 +159,27 @@ export function GymCreateForm() {
         start_trial: v.start === "trial",
       },
       {
+        onSuccess: (data) => void applyBranding(data.gym.id),
         onError: (error) =>
           setFormError(
-            applyApiError(error, setError, ["name", "slug", "legal_name", "timezone", "country", "currency", "contact_email", "contact_phone"], {
-              "owner.email": "owner_email",
-              "owner.full_name": "owner_name",
-            }),
+            applyApiError(
+              error,
+              setError,
+              [
+                "name",
+                "slug",
+                "legal_name",
+                "timezone",
+                "country",
+                "currency",
+                "contact_email",
+                "contact_phone",
+              ],
+              {
+                "owner.email": "owner_email",
+                "owner.full_name": "owner_name",
+              },
+            ),
           ),
       },
     );
@@ -117,22 +190,42 @@ export function GymCreateForm() {
     return (
       <div className="mx-auto max-w-xl space-y-5">
         <Alert tone="success">
-          <strong>{gym.name}</strong> is registered with a Main branch and its default roles.
+          <strong>{gym.name}</strong> is registered with a Main branch and its
+          default roles.
         </Alert>
+        {branding.state === "saving" && (
+          <Alert tone="info">Applying the logo and brand colour…</Alert>
+        )}
+        {branding.state === "failed" && (
+          <Alert tone="danger">
+            The gym was created, but its branding wasn&apos;t saved:{" "}
+            {branding.message} Set it from the gym&apos;s page.
+          </Alert>
+        )}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <MailCheck aria-hidden className="size-5 text-accent-text" /> Owner invitation sent
+              <MailCheck aria-hidden className="size-5 text-accent-text" />{" "}
+              Owner invitation sent
             </CardTitle>
             <CardDescription>
-              {owner_invitation.full_name} ({owner_invitation.email}) gets an email to set a password. The link expires in 7 days.
+              {owner_invitation.full_name} ({owner_invitation.email}) gets an
+              email to set a password. The link expires in 7 days.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-2">
             <Button asChild>
               <Link href={`/platform/gyms/${gym.id}`}>Open gym</Link>
             </Button>
-            <Button variant="secondary" onClick={() => create.reset()}>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                create.reset();
+                pickLogo(null);
+                setBrandColor(null);
+                setBranding({ state: "idle" });
+              }}
+            >
               Register another
             </Button>
           </CardContent>
@@ -142,11 +235,21 @@ export function GymCreateForm() {
   }
 
   return (
-    <form onSubmit={onSubmit} noValidate className="mx-auto max-w-3xl space-y-5">
-      <Link href="/platform/gyms" className="inline-flex items-center gap-1 text-sm font-medium text-accent-text hover:underline">
+    <form
+      onSubmit={onSubmit}
+      noValidate
+      className="mx-auto max-w-3xl space-y-5"
+    >
+      <Link
+        href="/platform/gyms"
+        className="inline-flex items-center gap-1 text-sm font-medium text-accent-text hover:underline"
+      >
         <ArrowLeft aria-hidden className="size-4" /> Gyms
       </Link>
-      <PageHeader title="Register a gym" description="Creates the gym, its Main branch and default roles, and invites the owner by email." />
+      <PageHeader
+        title="Register a gym"
+        description="Creates the gym, its Main branch and default roles, and invites the owner by email."
+      />
       {formError && <Alert tone="danger">{formError}</Alert>}
 
       <Card>
@@ -156,7 +259,11 @@ export function GymCreateForm() {
           </CardTitle>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Gym name" error={errors.name?.message} {...register("name")} />
+          <FormField
+            label="Gym name"
+            error={errors.name?.message}
+            {...register("name")}
+          />
           <FormField
             label="Web address"
             placeholder={slugify(name) || "iron-temple"}
@@ -164,7 +271,11 @@ export function GymCreateForm() {
             error={errors.slug?.message}
             {...register("slug")}
           />
-          <FormField label="Legal name (optional)" error={errors.legal_name?.message} {...register("legal_name")} />
+          <FormField
+            label="Legal name (optional)"
+            error={errors.legal_name?.message}
+            {...register("legal_name")}
+          />
           <Field label="Time zone" error={errors.timezone?.message}>
             {(id, d) => (
               <Select id={id} aria-describedby={d} {...register("timezone")}>
@@ -174,28 +285,87 @@ export function GymCreateForm() {
               </Select>
             )}
           </Field>
-          <FormField label="Country" maxLength={2} error={errors.country?.message} {...register("country")} />
-          <FormField label="Currency" maxLength={3} error={errors.currency?.message} {...register("currency")} />
-          <FormField label="Contact email (optional)" type="email" error={errors.contact_email?.message} {...register("contact_email")} />
-          <FormField label="Contact phone (optional)" type="tel" error={errors.contact_phone?.message} {...register("contact_phone")} />
+          <FormField
+            label="Country"
+            maxLength={2}
+            error={errors.country?.message}
+            {...register("country")}
+          />
+          <FormField
+            label="Currency"
+            maxLength={3}
+            error={errors.currency?.message}
+            {...register("currency")}
+          />
+          <FormField
+            label="Contact email (optional)"
+            type="email"
+            error={errors.contact_email?.message}
+            {...register("contact_email")}
+          />
+          <FormField
+            label="Contact phone (optional)"
+            type="tel"
+            error={errors.contact_phone?.message}
+            {...register("contact_phone")}
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Palette aria-hidden className="size-5" /> Branding
+          </CardTitle>
+          <CardDescription>
+            Optional. The gym&apos;s dashboard, trainer console and member app
+            show its own logo, name and colour.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <BrandingPicker
+            name={name}
+            logoUrl={logo?.preview ?? null}
+            color={brandColor}
+            onPickLogo={pickLogo}
+            onRemoveLogo={() => pickLogo(null)}
+            onColor={setBrandColor}
+          />
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
           <CardTitle>Owner</CardTitle>
-          <CardDescription>They receive an invitation and choose their own password. You never set it.</CardDescription>
+          <CardDescription>
+            They receive an invitation and choose their own password. You never
+            set it.
+          </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
-          <FormField label="Owner name" autoComplete="off" error={errors.owner_name?.message} {...register("owner_name")} />
-          <FormField label="Owner email" type="email" autoComplete="off" error={errors.owner_email?.message} {...register("owner_email")} />
+          <FormField
+            label="Owner name"
+            autoComplete="off"
+            error={errors.owner_name?.message}
+            {...register("owner_name")}
+          />
+          <FormField
+            label="Owner email"
+            type="email"
+            autoComplete="off"
+            error={errors.owner_email?.message}
+            {...register("owner_email")}
+          />
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
           <CardTitle>Plan</CardTitle>
-          <CardDescription>Optional. Without a plan the gym has no features until one is assigned.</CardDescription>
+          <CardDescription>
+            Optional. Without a plan the gym has no features until one is
+            assigned.
+          </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-3">
           <Field label="SaaS plan">
@@ -212,13 +382,18 @@ export function GymCreateForm() {
           </Field>
           <Field label="Price">
             {(id) => (
-              <Select id={id} disabled={!selectedPlan} {...register("price_id")}>
+              <Select
+                id={id}
+                disabled={!selectedPlan}
+                {...register("price_id")}
+              >
                 <option value="">No price (trial only)</option>
                 {selectedPlan?.prices
                   .filter((x) => x.active)
                   .map((x) => (
                     <option key={x.id} value={x.id}>
-                      {formatMoney(x.amount_minor, x.currency)} {INTERVAL_LABEL[x.billing_interval]}
+                      {formatMoney(x.amount_minor, x.currency)}{" "}
+                      {INTERVAL_LABEL[x.billing_interval]}
                     </option>
                   ))}
               </Select>
@@ -227,7 +402,10 @@ export function GymCreateForm() {
           <Field label="Start">
             {(id) => (
               <Select id={id} disabled={!selectedPlan} {...register("start")}>
-                <option value="trial">Free trial{selectedPlan ? ` (${selectedPlan.trial_days} days)` : ""}</option>
+                <option value="trial">
+                  Free trial
+                  {selectedPlan ? ` (${selectedPlan.trial_days} days)` : ""}
+                </option>
                 <option value="now">Bill now</option>
               </Select>
             )}

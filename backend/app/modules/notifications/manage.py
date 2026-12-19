@@ -236,7 +236,9 @@ class NotificationSettingsService:
                             User.id.in_({r.updated_by for r in rows if r.updated_by})
                         )
                     )
-                ).tuples()
+                )
+                .tuples()
+                .all()
             )
             wa_ready = await self._whatsapp_ready(s, ctx.tenant_id)
             wa = (
@@ -419,12 +421,16 @@ class NotificationSettingsService:
         async with self.res.db.tenant_transaction(ctx.tenant_id) as s:
             total = int(await s.scalar(select(func.count()).select_from(base.subquery())) or 0)
             rows = (
-                await s.execute(
-                    base.order_by(NotificationDelivery.created_at.desc())
-                    .offset((page - 1) * page_size)
-                    .limit(page_size)
+                (
+                    await s.execute(
+                        base.order_by(NotificationDelivery.created_at.desc())
+                        .offset((page - 1) * page_size)
+                        .limit(page_size)
+                    )
                 )
-            ).tuples()
+                .tuples()
+                .all()
+            )
             items = [
                 DeliveryOut(
                     id=d.id,
@@ -460,7 +466,9 @@ class NotificationSettingsService:
                         )
                         .group_by(NotificationDelivery.status)
                     )
-                ).tuples()
+                )
+                .tuples()
+                .all()
             )
         return DeliveryStatsOut(
             window_hours=hours,

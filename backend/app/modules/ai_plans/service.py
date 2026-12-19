@@ -47,6 +47,8 @@ from app.modules.ai_plans.validate import (
     check_alternatives,
     check_nutrition,
     check_workout,
+    fit_alternative_portions,
+    fit_nutrition_portions,
     option_macros,
     to_nutrition_doc,
     to_workout_doc,
@@ -73,7 +75,7 @@ logger = structlog.stdlib.get_logger(__name__)
 
 OPEN = ("queued", "running")
 STALE_AFTER = timedelta(minutes=30)
-MAX_REPAIRS = 1
+MAX_REPAIRS = 2  # portion sizes are fitted server-side; repairs fix food choice
 GOAL_LABEL = {
     "strength": "Strength",
     "hypertrophy": "Muscle gain",
@@ -303,23 +305,31 @@ class AiService:
         names: dict[uuid.UUID, str] = {}
         if member_ids:
             for mid, first, last in (
-                await s.execute(
-                    select(Member.id, Member.first_name, Member.last_name).where(
-                        Member.id.in_(member_ids)
+                (
+                    await s.execute(
+                        select(Member.id, Member.first_name, Member.last_name).where(
+                            Member.id.in_(member_ids)
+                        )
                     )
                 )
-            ).tuples():
+                .tuples()
+                .all()
+            ):
                 names[mid] = f"{first} {last or ''}".strip()
         tpl_ids = {r.template_id for r in rows if r.template_id}
         labels: dict[uuid.UUID, str] = {}
         if tpl_ids:
             for tid, key, version in (
-                await s.execute(
-                    select(
-                        AiPromptTemplate.id, AiPromptTemplate.key, AiPromptTemplate.version
-                    ).where(AiPromptTemplate.id.in_(tpl_ids))
+                (
+                    await s.execute(
+                        select(
+                            AiPromptTemplate.id, AiPromptTemplate.key, AiPromptTemplate.version
+                        ).where(AiPromptTemplate.id.in_(tpl_ids))
+                    )
                 )
-            ).tuples():
+                .tuples()
+                .all()
+            ):
                 labels[tid] = f"{key}.v{version}"
         return [
             {
@@ -535,6 +545,17 @@ class AiService:
                 extra={"params": a, "kcal": src_kcal, "protein": src_protein, "src_ids": set(src)},
             )
 
+    @staticmethod
+    def _fit(p: _Prepared, parsed: BaseModel) -> BaseModel:
+        """Deterministic portion sizing (see validate.fit_nutrition_portions)."""
+        if isinstance(parsed, AiNutritionPlan):
+            return fit_nutrition_portions(parsed, p.catalog.by_ref, p.extra["kcal"])
+        if isinstance(parsed, AiAlternatives):
+            return fit_alternative_portions(
+                parsed, p.catalog.by_ref, p.extra["kcal"], p.extra["protein"]
+            )
+        return parsed
+
     def _check(self, p: _Prepared, parsed: BaseModel) -> list[str]:
         by_ref = p.catalog.by_ref
         if p.kind == "workout":
@@ -593,7 +614,7 @@ class AiService:
             stats["tokens_out"] += result.tokens_out or 0
             errors: list[str]
             try:
-                parsed = p.schema.model_validate_json(result.text)
+                parsed = self._fit(p, p.schema.model_validate_json(result.text))
                 last_raw = parsed.model_dump(mode="json")
                 errors = self._check(p, parsed)
             except ValidationError as exc:

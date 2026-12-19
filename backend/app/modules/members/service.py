@@ -216,9 +216,9 @@ class MemberService:
         branch_ids = {m.home_branch_id for m in members if m.home_branch_id}
         branches = (
             dict(
-                (
-                    await s.execute(select(Branch.id, Branch.name).where(Branch.id.in_(branch_ids)))
-                ).tuples()
+                (await s.execute(select(Branch.id, Branch.name).where(Branch.id.in_(branch_ids))))
+                .tuples()
+                .all()
             )
             if branch_ids
             else {}
@@ -298,7 +298,9 @@ class MemberService:
                     .order_by(MemberNote.created_at.desc())
                     .limit(50)
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         )
         app_status = "none"
         if member.gym_user_id:

@@ -130,12 +130,16 @@ class FeedService:
         ids = [p.id for p in posts]
         counts: dict[uuid.UUID, dict[str, int]] = {}
         for pid, reaction, n in (
-            await s.execute(
-                select(PostReaction.post_id, PostReaction.reaction, func.count())
-                .where(PostReaction.gym_id == ctx.tenant_id, PostReaction.post_id.in_(ids))
-                .group_by(PostReaction.post_id, PostReaction.reaction)
+            (
+                await s.execute(
+                    select(PostReaction.post_id, PostReaction.reaction, func.count())
+                    .where(PostReaction.gym_id == ctx.tenant_id, PostReaction.post_id.in_(ids))
+                    .group_by(PostReaction.post_id, PostReaction.reaction)
+                )
             )
-        ).tuples():
+            .tuples()
+            .all()
+        ):
             counts.setdefault(pid, {})[reaction] = int(n)
         mine = dict(
             (
@@ -146,7 +150,9 @@ class FeedService:
                         PostReaction.gym_user_id == v.gym_user_id,
                     )
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         )
         comments = dict(
             (
@@ -159,7 +165,9 @@ class FeedService:
                     )
                     .group_by(PostComment.post_id)
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         )
         people = await authors(s, ctx.tenant_id, [p.author_gym_user_id for p in posts])
         branches = await branch_names(s, ctx.tenant_id)
@@ -263,7 +271,9 @@ class FeedService:
                         ),
                     )
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         )
         privacy = await privacy_map(s, gym_id, [r[0] for r in rows])
         return sorted(
@@ -491,23 +501,28 @@ class FeedService:
     async def open_reports(self, ctx: RequestContext) -> list[dict[str, Any]]:
         async with self.res.db.tenant_transaction(ctx.tenant_id) as s:
             rows = (
-                await s.execute(
-                    select(
-                        ContentReport.target_type,
-                        ContentReport.target_id,
-                        func.count(),
-                        func.min(ContentReport.created_at),
-                        func.min(cast(ContentReport.id, String)),
-                        func.string_agg(ContentReport.reason, " · "),
+                (
+                    await s.execute(
+                        select(
+                            ContentReport.target_type,
+                            ContentReport.target_id,
+                            func.count(),
+                            func.min(ContentReport.created_at),
+                            func.min(cast(ContentReport.id, String)),
+                            func.string_agg(ContentReport.reason, " · "),
+                        )
+                        .where(
+                            ContentReport.gym_id == ctx.tenant_id,
+                            ContentReport.resolved_at.is_(None),
+                        )
+                        .group_by(ContentReport.target_type, ContentReport.target_id)
+                        .order_by(func.count().desc(), func.min(ContentReport.created_at))
+                        .limit(100)
                     )
-                    .where(
-                        ContentReport.gym_id == ctx.tenant_id, ContentReport.resolved_at.is_(None)
-                    )
-                    .group_by(ContentReport.target_type, ContentReport.target_id)
-                    .order_by(func.count().desc(), func.min(ContentReport.created_at))
-                    .limit(100)
                 )
-            ).tuples()
+                .tuples()
+                .all()
+            )
             out = []
             for ttype, tid, n, first, rid, reasons in rows:
                 if ttype == "post":

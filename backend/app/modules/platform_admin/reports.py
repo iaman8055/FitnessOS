@@ -91,24 +91,28 @@ async def gyms_register(res: Resources, scope: RunScope, p: ParsedParams) -> Rep
         conds += [Gym.created_at >= lo, Gym.created_at < hi]
     async with res.platform_db.global_transaction() as s:
         rows_db = (
-            await s.execute(
-                select(
-                    Gym,
-                    current.c.plan,
-                    current.c.status,
-                    current.c.current_period_end,
-                    current.c.trial_ends_at,
-                    people.c.members,
-                    people.c.staff,
-                    people.c.trainers,
+            (
+                await s.execute(
+                    select(
+                        Gym,
+                        current.c.plan,
+                        current.c.status,
+                        current.c.current_period_end,
+                        current.c.trial_ends_at,
+                        people.c.members,
+                        people.c.staff,
+                        people.c.trainers,
+                    )
+                    .outerjoin(current, current.c.gym_id == Gym.id)
+                    .outerjoin(people, people.c.gym_id == Gym.id)
+                    .where(*conds)
+                    .order_by(Gym.created_at.desc())
+                    .limit(MAX_ROWS + 1)
                 )
-                .outerjoin(current, current.c.gym_id == Gym.id)
-                .outerjoin(people, people.c.gym_id == Gym.id)
-                .where(*conds)
-                .order_by(Gym.created_at.desc())
-                .limit(MAX_ROWS + 1)
             )
-        ).tuples()
+            .tuples()
+            .all()
+        )
         rows = [
             {
                 "gym": g.name,
@@ -150,15 +154,19 @@ async def saas_payments(res: Resources, scope: RunScope, p: ParsedParams) -> Rep
         conds.append(PlatformPayment.status == st)
     async with res.platform_db.global_transaction() as s:
         rows_db = (
-            await s.execute(
-                select(PlatformPayment, Gym.name, PlatformInvoice.number)
-                .join(Gym, Gym.id == PlatformPayment.gym_id)
-                .join(PlatformInvoice, PlatformInvoice.id == PlatformPayment.invoice_id)
-                .where(*conds)
-                .order_by(PlatformPayment.received_at.desc())
-                .limit(MAX_ROWS + 1)
+            (
+                await s.execute(
+                    select(PlatformPayment, Gym.name, PlatformInvoice.number)
+                    .join(Gym, Gym.id == PlatformPayment.gym_id)
+                    .join(PlatformInvoice, PlatformInvoice.id == PlatformPayment.invoice_id)
+                    .where(*conds)
+                    .order_by(PlatformPayment.received_at.desc())
+                    .limit(MAX_ROWS + 1)
+                )
             )
-        ).tuples()
+            .tuples()
+            .all()
+        )
         rows: list[dict[str, Any]] = [
             {
                 "received_at": pay.received_at,
@@ -206,14 +214,18 @@ async def saas_invoices(res: Resources, scope: RunScope, p: ParsedParams) -> Rep
             .scalar_subquery()
         )
         rows_db = (
-            await s.execute(
-                select(PlatformInvoice, Gym.name, paid)
-                .join(Gym, Gym.id == PlatformInvoice.gym_id)
-                .where(*conds)
-                .order_by(PlatformInvoice.issued_at.desc())
-                .limit(MAX_ROWS + 1)
+            (
+                await s.execute(
+                    select(PlatformInvoice, Gym.name, paid)
+                    .join(Gym, Gym.id == PlatformInvoice.gym_id)
+                    .where(*conds)
+                    .order_by(PlatformInvoice.issued_at.desc())
+                    .limit(MAX_ROWS + 1)
+                )
             )
-        ).tuples()
+            .tuples()
+            .all()
+        )
         rows: list[dict[str, Any]] = []
         for inv, gym_name, got in rows_db:
             overdue = inv.status == "issued" and inv.due_at < now
@@ -272,7 +284,9 @@ async def gym_growth(res: Resources, scope: RunScope, p: ParsedParams) -> Report
                     .where(Gym.created_at >= lo, Gym.created_at < hi)
                     .group_by(month)
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         }
         ended_month = func.date_trunc("month", GymSubscription.ended_at)
         churned = {
@@ -287,7 +301,9 @@ async def gym_growth(res: Resources, scope: RunScope, p: ParsedParams) -> Report
                     )
                     .group_by(ended_month)
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         }
         pay_month = func.date_trunc("month", PlatformPayment.received_at)
         collected_rows = list(
@@ -303,7 +319,9 @@ async def gym_growth(res: Resources, scope: RunScope, p: ParsedParams) -> Report
                     )
                     .group_by(pay_month, PlatformPayment.currency)
                 )
-            ).tuples()
+            )
+            .tuples()
+            .all()
         )
         total_before = int(
             await s.scalar(select(func.count()).select_from(Gym).where(Gym.created_at < lo)) or 0

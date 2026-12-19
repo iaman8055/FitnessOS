@@ -73,7 +73,9 @@ async def member_in_gym(s: AsyncSession, gym_id: uuid.UUID, member_id: uuid.UUID
 
 async def branch_names(s: AsyncSession, gym_id: uuid.UUID) -> dict[uuid.UUID, str]:
     return dict(
-        (await s.execute(select(Branch.id, Branch.name).where(Branch.gym_id == gym_id))).tuples()
+        (await s.execute(select(Branch.id, Branch.name).where(Branch.gym_id == gym_id)))
+        .tuples()
+        .all()
     )
 
 
@@ -108,9 +110,11 @@ async def authors(
                     Member.gym_id == gym_id, Member.gym_user_id.in_(ids)
                 )
             )
-        ).tuples()
+        )
+        .tuples()
+        .all()
     }
-    for gid, kind, full_name in rows.tuples():
+    for gid, kind, full_name in rows.tuples().all():
         if kind == GymUserKind.MEMBER:
             out[gid] = {"name": members.get(gid, full_name.split()[0]), "role": "member"}
         elif kind == GymUserKind.TRAINER:

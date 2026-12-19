@@ -82,7 +82,7 @@ async def paid_by_subscription(
         )
         .group_by(PaymentAllocation.subscription_id)
     )
-    return {sid: int(total) for sid, total in rows.tuples()}
+    return {sid: int(total) for sid, total in rows.tuples().all()}
 
 
 @dataclass
