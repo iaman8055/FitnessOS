@@ -13,6 +13,7 @@ from app.core.logging import configure_logging
 from app.core.resources import Resources
 from app.middleware.request_id import RequestIdMiddleware
 from app.middleware.security_headers import SecurityHeadersMiddleware
+from app.modules.ai_plans.router import me_router as me_ai_router
 from app.modules.ai_plans.router import router as ai_router
 from app.modules.analytics import router as analytics
 from app.modules.attendance import router as attendance
@@ -135,6 +136,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(nutrition.me_progress_router, prefix=f"{api}/me")
     app.include_router(nutrition.me_nutrition_router, prefix=f"{api}/me")
     app.include_router(ai_router, prefix=f"{api}/gym/ai")
+    app.include_router(me_ai_router, prefix=f"{api}/me")
     app.include_router(attendance.unmapped_router, prefix=f"{api}/gym/attendance")
     app.include_router(attendance.attendance_router, prefix=f"{api}/gym/attendance")
     app.include_router(attendance.devices_router, prefix=f"{api}/gym/devices")

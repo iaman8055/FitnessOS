@@ -125,6 +125,15 @@ _TYPES = (
         "The {kind} draft for {member_name} {outcome}",
         ("first_name", "gym_name", "kind", "member_name", "outcome"),
     ),
+    NotificationType(
+        "ai.member_plan_ready",
+        "member",
+        "Your personal plans",
+        "When the workout or meal plan made for you is ready",
+        "Your {kind} plan is ready",
+        "{plan_name} was built from your goals. Open Train in the app to start.",
+        ("first_name", "gym_name", "kind", "plan_name"),
+    ),
 )
 
 TYPES: dict[str, NotificationType] = {t.key: t for t in _TYPES}

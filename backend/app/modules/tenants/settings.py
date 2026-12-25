@@ -34,6 +34,10 @@ class GymSettings(BaseModel):
     attendance_duplicate_window_minutes: int = Field(default=10, ge=1, le=240)
     # Peak-hour crowd estimates (Phase 12): a visit with no check-out is assumed to last this.
     attendance_assumed_visit_minutes: int = Field(default=60, ge=15, le=240)
+    # Workout and meal plans generated for a member when they first open the app:
+    # auto_publish = the member gets them straight away; trainer_review = they wait as drafts
+    # for a trainer to review and publish; off = no automatic plans.
+    member_ai_plans: Literal["auto_publish", "trainer_review", "off"] = "auto_publish"
 
 
 class GymSettingsPatch(BaseModel):
@@ -45,6 +49,7 @@ class GymSettingsPatch(BaseModel):
     raw_event_retention_days: int | None = Field(default=None, ge=30, le=730)
     attendance_duplicate_window_minutes: int | None = Field(default=None, ge=1, le=240)
     attendance_assumed_visit_minutes: int | None = Field(default=None, ge=15, le=240)
+    member_ai_plans: Literal["auto_publish", "trainer_review", "off"] | None = None
 
 
 def load_settings(raw: dict[str, Any] | None) -> GymSettings:

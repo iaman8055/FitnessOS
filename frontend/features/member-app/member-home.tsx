@@ -26,6 +26,7 @@ import { NotificationList } from "@/features/notifications/inbox";
 import { InstallCard } from "@/features/pwa/install-card";
 import { PushPrompt } from "@/features/pwa/push-prompt";
 
+import { OnboardingGate } from "./onboarding";
 import { PtSessionsCard } from "./pt-sessions";
 import { formatDate, formatRelative } from "@/lib/format";
 import { formatMoney } from "@/lib/money";
@@ -64,45 +65,48 @@ export function MemberHome() {
   const first = me?.user.full_name.split(" ")[0];
 
   return (
-    <div className="space-y-5">
-      <div className="pt-2">
-        <p className="flex items-center gap-1.5 text-sm text-text-muted">
-          <MapPin aria-hidden className="size-3.5 text-lime" /> {me?.gym?.name}
-        </p>
-        <h1 className="mt-1 font-display text-3xl font-extrabold tracking-tight">
-          {greeting()}
-          {first ? `, ${first}` : ""}
-        </h1>
+    <OnboardingGate>
+      <div className="space-y-5">
+        <div className="pt-2">
+          <p className="flex items-center gap-1.5 text-sm text-text-muted">
+            <MapPin aria-hidden className="size-3.5 text-lime" />{" "}
+            {me?.gym?.name}
+          </p>
+          <h1 className="mt-1 font-display text-3xl font-extrabold tracking-tight">
+            {greeting()}
+            {first ? `, ${first}` : ""}
+          </h1>
+        </div>
+
+        {isPending ? (
+          <Skeleton className="h-44 rounded-lg" />
+        ) : error ? (
+          <ErrorState
+            error={error}
+            title="Couldn't load your membership"
+            onRetry={() => void refetch()}
+          />
+        ) : (
+          <MembershipCard data={data} />
+        )}
+
+        <TodayWorkout />
+
+        <Visits />
+
+        <InstallCard />
+
+        <PushPrompt />
+
+        <NoticeList unreadOnly />
+
+        <PtSessionsCard />
+
+        <CrowdCard />
+
+        <Notifications />
       </div>
-
-      {isPending ? (
-        <Skeleton className="h-44 rounded-lg" />
-      ) : error ? (
-        <ErrorState
-          error={error}
-          title="Couldn't load your membership"
-          onRetry={() => void refetch()}
-        />
-      ) : (
-        <MembershipCard data={data} />
-      )}
-
-      <TodayWorkout />
-
-      <Visits />
-
-      <InstallCard />
-
-      <PushPrompt />
-
-      <NoticeList unreadOnly />
-
-      <PtSessionsCard />
-
-      <CrowdCard />
-
-      <Notifications />
-    </div>
+    </OnboardingGate>
   );
 }
 

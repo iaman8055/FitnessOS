@@ -205,7 +205,12 @@ class AiService:
         body: BaseModel,
         feature: F,
         precheck: Any,
+        *,
+        self_service: bool = False,
     ) -> uuid.UUID:
+        """``self_service``: a member asking for their own plans (onboarding). The caller has
+        already resolved the member from the token, and the per-user busy limit doesn't apply
+        because onboarding queues a workout and a meal plan together."""
         settings = self.res.settings
         if settings.ai_provider == "disabled":
             raise ConflictError("AI drafts aren't set up on this server yet", code="AI_UNAVAILABLE")
@@ -213,7 +218,7 @@ class AiService:
         if not ents.enabled(feature.value):
             raise FeatureNotInPlanError(feature.value)
         async with self.res.db.tenant_transaction(ctx.tenant_id) as s:
-            if member_id is not None:
+            if member_id is not None and not self_service:
                 await visible_member(s, ctx, member_id)
             open_count = await s.scalar(
                 select(func.count()).where(
@@ -223,7 +228,7 @@ class AiService:
                     AiGenerationRequest.created_at > utcnow() - STALE_AFTER,
                 )
             )
-            if (open_count or 0) >= settings.ai_max_in_flight_per_user:
+            if not self_service and (open_count or 0) >= settings.ai_max_in_flight_per_user:
                 raise ConflictError(
                     "You already have drafts being prepared. Wait for them to finish.",
                     code="AI_BUSY",
@@ -252,7 +257,11 @@ class AiService:
                 actor_user_id=ctx.user_id,
                 entity_type="ai_generation_request",
                 entity_id=req.id,
-                changes={"kind": kind, "member_id": str(member_id) if member_id else None},
+                changes={
+                    "kind": kind,
+                    "member_id": str(member_id) if member_id else None,
+                    "self_service": self_service,
+                },
                 ip=ctx.ip,
             )
             request_id = req.id
@@ -651,6 +660,8 @@ class AiService:
         by_ref = p.catalog.by_ref
         async with self.res.db.tenant_transaction(gym_id) as s:
             req = await s.get_one(AiGenerationRequest, request_id)
+            self_service = await _is_member_request(s, req)
+            delivered = False
             plan_id = version_id = None
             output: dict[str, Any] = {"raw": raw}
             if p.kind == "workout":
@@ -682,6 +693,8 @@ class AiService:
                 await s.flush()
                 await WorkoutService(self.res)._write_doc(s, wv, to_workout_doc(parsed, by_ref))
                 plan_id, version_id = plan.id, wv.id
+                if self_service:
+                    delivered = await _deliver_to_member(s, gym_id, "workout", plan, wv)
             elif p.kind == "nutrition":
                 assert isinstance(parsed, AiNutritionPlan) and p.member is not None
                 n: NutritionDraftRequest = p.extra["params"]
@@ -712,6 +725,8 @@ class AiService:
                     s, nv, to_nutrition_doc(parsed, by_ref, p.extra["kcal"], p.extra["protein"])
                 )
                 plan_id, version_id = nplan.id, nv.id
+                if self_service:
+                    delivered = await _deliver_to_member(s, gym_id, "nutrition", nplan, nv)
             else:
                 assert isinstance(parsed, AiAlternatives)
                 suggestions = []
@@ -739,6 +754,8 @@ class AiService:
                         }
                     )
                 output["suggestions"] = suggestions
+            if self_service:
+                output["delivered"] = delivered
             req.status, req.finished_at = "succeeded", utcnow()
             req.output, req.validation_errors, req.error = output, None, None
             req.created_plan_id, req.created_plan_version_id = plan_id, version_id
@@ -758,7 +775,13 @@ class AiService:
                     "model": stats["model"],
                 },
             )
-            await _tell_requester(s, req, "is ready. Review it before assigning.", plan_id=plan_id)
+            if self_service:
+                if delivered:
+                    await _tell_member_ready(s, req, plan_id)
+            else:
+                await _tell_requester(
+                    s, req, "is ready. Review it before assigning.", plan_id=plan_id
+                )
 
     async def _set(self, gym_id: uuid.UUID, request_id: uuid.UUID, **values: Any) -> None:
         async with self.res.db.tenant_transaction(gym_id) as s:
@@ -795,7 +818,8 @@ class AiService:
         await self._set(gym_id, request_id, **values)
         async with self.res.db.tenant_transaction(gym_id) as s:
             req = await s.get_one(AiGenerationRequest, request_id)
-            await _tell_requester(s, req, f"failed: {message[:200]}", plan_id=None)
+            if not await _is_member_request(s, req):  # members see failures in the app
+                await _tell_requester(s, req, f"failed: {message[:200]}", plan_id=None)
 
     # --- maintenance (beat) ----------------------------------------------------------------
 
@@ -851,5 +875,104 @@ async def _tell_requester(
         type="ai.draft_ready",
         variables={"kind": req.kind, "member_name": member_name, "outcome": outcome},
         data={"request_id": str(req.id), "href": href},
+        dedupe_key=f"ai:{req.id}",
+    )
+
+
+async def _is_member_request(s: AsyncSession, req: AiGenerationRequest) -> bool:
+    from app.modules.tenants.models import GymUser
+
+    if req.requested_by_gym_user is None:
+        return False
+    kind = await s.scalar(select(GymUser.kind).where(GymUser.id == req.requested_by_gym_user))
+    return kind == "member"
+
+
+async def _deliver_to_member(
+    s: AsyncSession, gym_id: uuid.UUID, kind: str, plan: Any, version: Any
+) -> bool:
+    """Publish and assign a member's onboarding plan when the gym allows it.
+
+    The draft stays for a trainer to review when the gym asks for review, or when a trainer has
+    given the member a plan of this kind (never replace a coach's plan). A plan the member
+    generated earlier (e.g. before changing their diet) is replaced.
+    Grounding, schema and safety checks have already passed by this point.
+    """
+    from app.modules.nutrition.models import NutritionAssignment
+    from app.modules.tenants.settings import load_settings
+    from app.modules.workouts.models import WorkoutAssignment
+
+    gym = await s.get_one(Gym, gym_id)
+    if load_settings(gym.settings).member_ai_plans != "auto_publish":
+        return False
+    assignment: Any = WorkoutAssignment if kind == "workout" else NutritionAssignment
+    plan_model: Any = WorkoutPlan if kind == "workout" else NutritionPlan
+    active = (
+        await s.execute(
+            select(assignment, plan_model.origin, plan_model.created_by)
+            .join(plan_model, plan_model.id == assignment.plan_id)
+            .where(
+                assignment.gym_id == gym_id,
+                assignment.member_id == plan.member_id,
+                assignment.ended_at.is_(None),
+            )
+            .with_for_update(of=assignment)
+        )
+    ).all()
+    if any(origin != "ai_assisted" or by != plan.created_by for _, origin, by in active):
+        return False
+    today = local_today(gym.timezone)
+    for a, _, _ in active:
+        a.ended_at, a.end_reason = utcnow(), "Replaced by the member's new plan"
+        if kind == "workout":
+            a.ends_on = max(today, a.starts_on)
+    version.status, version.published_at, version.published_by = "published", utcnow(), None
+    version.change_note = "Generated from the member's goals"
+    plan.current_version_id, plan.status = version.id, "published"
+    await s.flush()
+    s.add(
+        assignment(
+            gym_id=gym_id,
+            plan_id=plan.id,
+            version_id=version.id,
+            member_id=plan.member_id,
+            starts_on=today,
+            assigned_by=None,
+        )
+    )
+    await audit.record(
+        s,
+        "ai_plan.auto_published",
+        gym_id=gym_id,
+        actor_user_id=None,
+        entity_type=f"{kind}_plan",
+        entity_id=plan.id,
+        changes={"member_id": str(plan.member_id), "version": version.version_no},
+    )
+    return True
+
+
+async def _tell_member_ready(
+    s: AsyncSession, req: AiGenerationRequest, plan_id: uuid.UUID | None
+) -> None:
+    from app.modules.notifications.service import notify_member
+
+    if req.member_id is None or plan_id is None:
+        return
+    model: Any = WorkoutPlan if req.kind == "workout" else NutritionPlan
+    plan = await s.get(model, plan_id)
+    await notify_member(
+        s,
+        gym_id=req.gym_id,
+        member_id=req.member_id,
+        type="ai.member_plan_ready",
+        variables={
+            "kind": "workout" if req.kind == "workout" else "meal",
+            "plan_name": plan.name if plan else "Your plan",
+        },
+        data={
+            "plan_id": str(plan_id),
+            "href": "/m/train" if req.kind == "workout" else "/m/train/meals",
+        },
         dedupe_key=f"ai:{req.id}",
     )

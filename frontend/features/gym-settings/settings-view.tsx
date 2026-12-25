@@ -275,6 +275,7 @@ function PreferencesCard({ profile, disabled }: { profile: GymProfile; disabled:
       attendance_duplicate_window_minutes: Number(f.get("attendance_duplicate_window_minutes")),
       attendance_assumed_visit_minutes: Number(f.get("attendance_assumed_visit_minutes")),
       raw_event_retention_days: Number(f.get("raw_event_retention_days")),
+      member_ai_plans: f.get("member_ai_plans") as typeof s.member_ai_plans,
     });
   };
   return (
@@ -313,6 +314,18 @@ function PreferencesCard({ profile, disabled }: { profile: GymProfile; disabled:
                 <span className="block text-xs text-text-muted">Recommended for South Asian members (overweight risk from 23).</span>
               </span>
             </label>
+            <Field
+              label="Personal plans for new members"
+              hint="When a member first opens the app, they answer a few questions and get a workout and meal plan generated from their goals."
+            >
+              {(id, d) => (
+                <Select id={id} aria-describedby={d} name="member_ai_plans" defaultValue={s.member_ai_plans}>
+                  <option value="auto_publish">Give members their plans straight away</option>
+                  <option value="trainer_review">Hold plans for a trainer to review first</option>
+                  <option value="off">Off</option>
+                </Select>
+              )}
+            </Field>
             <fieldset className="space-y-3 border-t border-border pt-4">
               <legend className="pt-4 text-sm font-semibold">Attendance</legend>
               <div className="grid gap-4 sm:grid-cols-3">

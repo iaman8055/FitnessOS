@@ -7,6 +7,12 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, status
 
 from app.core.resources import Resources, get_resources
+from app.modules.ai_plans.onboarding import (
+    DietChangeIn,
+    MemberOnboardingIn,
+    MemberOnboardingService,
+    OnboardingStatusOut,
+)
 from app.modules.ai_plans.permissions import AI_GENERATE
 from app.modules.ai_plans.schemas import (
     AiRequestOut,
@@ -16,6 +22,7 @@ from app.modules.ai_plans.schemas import (
     WorkoutDraftRequest,
 )
 from app.modules.ai_plans.service import AiService
+from app.modules.members.me_router import member_self
 from app.modules.subscriptions.catalog import F
 from app.modules.subscriptions.entitlements import require_feature
 from app.security.context import RequestContext, require_permission
@@ -70,3 +77,42 @@ async def list_requests(
 @router.get("/requests/{request_id}", response_model=AiRequestOut)
 async def get_request(request_id: uuid.UUID, ctx: Generator, res: Res) -> AiRequestOut:
     return await _one(res, ctx, request_id)
+
+
+# --- member onboarding (/me/onboarding) ----------------------------------------------------
+# No plan-feature dependency here: the status tells the app whether plans can be generated.
+
+me_router = APIRouter(tags=["me"])
+MemberCtx = Annotated[RequestContext, Depends(member_self)]
+
+
+@me_router.get("/onboarding", response_model=OnboardingStatusOut)
+async def my_onboarding(ctx: MemberCtx, res: Res) -> OnboardingStatusOut:
+    """Whether to show the first-run questionnaire, and progress of the member's own plans."""
+    return await MemberOnboardingService(res).status(ctx)
+
+
+@me_router.post(
+    "/onboarding", response_model=OnboardingStatusOut, status_code=status.HTTP_202_ACCEPTED
+)
+async def start_onboarding(
+    body: MemberOnboardingIn, ctx: MemberCtx, res: Res
+) -> OnboardingStatusOut:
+    """Save the member's answers and generate their workout and meal plans."""
+    return await MemberOnboardingService(res).start(ctx, body)
+
+
+@me_router.post(
+    "/onboarding/retry", response_model=OnboardingStatusOut, status_code=status.HTTP_202_ACCEPTED
+)
+async def retry_onboarding(ctx: MemberCtx, res: Res) -> OnboardingStatusOut:
+    return await MemberOnboardingService(res).retry(ctx)
+
+
+@me_router.post(
+    "/onboarding/diet", response_model=OnboardingStatusOut, status_code=status.HTTP_202_ACCEPTED
+)
+async def change_diet(body: DietChangeIn, ctx: MemberCtx, res: Res) -> OnboardingStatusOut:
+    """Change food preferences and rebuild the member's own meal plan (see ``diet`` in the
+    status for whether it's allowed now)."""
+    return await MemberOnboardingService(res).change_diet(ctx, body)

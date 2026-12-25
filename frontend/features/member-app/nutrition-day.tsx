@@ -15,6 +15,8 @@ import { errorText, macroLine, round, useLogMeal, useMyDay, type Macros, type Nu
 import { FoodPicker } from "@/features/nutrition/food-picker";
 import { cn } from "@/lib/utils";
 
+import { DietChange } from "./onboarding";
+
 type Meal = NonNullable<NutritionDay["version"]>["meals"][number];
 type Logged = NutritionDay["logged"][number];
 
@@ -52,6 +54,7 @@ export function NutritionDayScreen() {
       <div className="space-y-4 pt-2">
         {header}
         <EmptyState icon={Salad} title="No meal plan yet" description="Your trainer will assign one. Ask at the front desk if you're waiting." />
+        <DietChange />
       </div>
     );
   }
@@ -66,6 +69,7 @@ export function NutritionDayScreen() {
         <h1 className="font-display text-2xl font-extrabold">Meals</h1>
         {data.plan_origin === "ai_assisted" && <p className="text-xs text-text-muted">{AI_DISCLOSURE}</p>}
       </div>
+      <DietChange />
       {header}
       <Totals eaten={data.eaten} target={target} planned={data.planned} />
       {log.error && <Alert tone="danger">{errorText(log.error, locked)}</Alert>}

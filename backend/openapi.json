@@ -5787,6 +5787,188 @@
         "title": "DeviceUpdate",
         "type": "object"
       },
+      "DietChangeIn": {
+        "additionalProperties": false,
+        "description": "New food preferences; the member's meal plan is rebuilt from them.",
+        "properties": {
+          "allergies": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Allergies",
+            "type": "array"
+          },
+          "cuisine": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cuisine"
+          },
+          "dietary_preference": {
+            "enum": [
+              "veg",
+              "vegan",
+              "eggetarian",
+              "non_veg",
+              "jain"
+            ],
+            "title": "Dietary Preference",
+            "type": "string"
+          },
+          "food_restrictions": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Food Restrictions",
+            "type": "array"
+          },
+          "meals_per_day": {
+            "default": 4,
+            "maximum": 6.0,
+            "minimum": 3.0,
+            "title": "Meals Per Day",
+            "type": "integer"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Notes"
+          }
+        },
+        "required": [
+          "dietary_preference"
+        ],
+        "title": "DietChangeIn",
+        "type": "object"
+      },
+      "DietChangeOut": {
+        "properties": {
+          "allowed": {
+            "title": "Allowed",
+            "type": "boolean"
+          },
+          "blocked_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "unavailable",
+                  "setup",
+                  "trainer",
+                  "busy",
+                  "limit"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "unavailable: not offered; setup: answer the questionnaire first; trainer: the meal plan is the trainer's; busy: a plan is being built; limit: weekly limit",
+            "title": "Blocked By"
+          },
+          "current": {
+            "$ref": "#/components/schemas/DietPrefs"
+          },
+          "next_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When blocked_by=limit",
+            "title": "Next On"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "required": [
+          "allowed",
+          "current"
+        ],
+        "title": "DietChangeOut",
+        "type": "object"
+      },
+      "DietPrefs": {
+        "properties": {
+          "allergies": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allergies",
+            "type": "array"
+          },
+          "cuisine": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cuisine"
+          },
+          "dietary_preference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dietary Preference"
+          },
+          "food_restrictions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Food Restrictions",
+            "type": "array"
+          },
+          "meals_per_day": {
+            "title": "Meals Per Day",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dietary_preference",
+          "food_restrictions",
+          "allergies",
+          "meals_per_day",
+          "cuisine"
+        ],
+        "title": "DietPrefs",
+        "type": "object"
+      },
       "EmergencyContact": {
         "additionalProperties": false,
         "properties": {
@@ -9185,6 +9367,16 @@
             "title": "Date Format",
             "type": "string"
           },
+          "member_ai_plans": {
+            "default": "auto_publish",
+            "enum": [
+              "auto_publish",
+              "trainer_review",
+              "off"
+            ],
+            "title": "Member Ai Plans",
+            "type": "string"
+          },
           "raw_event_retention_days": {
             "default": 180,
             "maximum": 730.0,
@@ -9260,6 +9452,22 @@
               }
             ],
             "title": "Date Format"
+          },
+          "member_ai_plans": {
+            "anyOf": [
+              {
+                "enum": [
+                  "auto_publish",
+                  "trainer_review",
+                  "off"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Member Ai Plans"
           },
           "raw_event_retention_days": {
             "anyOf": [
@@ -12213,6 +12421,217 @@
           "joined_on"
         ],
         "title": "MemberListItem",
+        "type": "object"
+      },
+      "MemberOnboardingIn": {
+        "additionalProperties": false,
+        "properties": {
+          "activity_level": {
+            "default": "light",
+            "enum": [
+              "sedentary",
+              "light",
+              "moderate",
+              "active",
+              "very_active"
+            ],
+            "title": "Activity Level",
+            "type": "string"
+          },
+          "allergies": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Allergies",
+            "type": "array"
+          },
+          "cuisine": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cuisine"
+          },
+          "date_of_birth": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Needed when the gym hasn't recorded it",
+            "title": "Date Of Birth"
+          },
+          "days_per_week": {
+            "default": 3,
+            "maximum": 7.0,
+            "minimum": 1.0,
+            "title": "Days Per Week",
+            "type": "integer"
+          },
+          "dietary_preference": {
+            "default": "non_veg",
+            "enum": [
+              "veg",
+              "vegan",
+              "eggetarian",
+              "non_veg",
+              "jain"
+            ],
+            "title": "Dietary Preference",
+            "type": "string"
+          },
+          "food_restrictions": {
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Food Restrictions",
+            "type": "array"
+          },
+          "goal": {
+            "enum": [
+              "lose_fat",
+              "build_muscle",
+              "get_stronger",
+              "improve_endurance",
+              "stay_fit"
+            ],
+            "title": "Goal",
+            "type": "string"
+          },
+          "health_data_consent": {
+            "default": false,
+            "title": "Health Data Consent",
+            "type": "boolean"
+          },
+          "height_cm": {
+            "anyOf": [
+              {
+                "maximum": 250.0,
+                "minimum": 100.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Height Cm"
+          },
+          "level": {
+            "default": "beginner",
+            "enum": [
+              "beginner",
+              "intermediate",
+              "advanced"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "meals_per_day": {
+            "default": 4,
+            "maximum": 6.0,
+            "minimum": 3.0,
+            "title": "Meals Per Day",
+            "type": "integer"
+          },
+          "medical_flags": {
+            "items": {
+              "enum": [
+                "pregnancy",
+                "lactation",
+                "diabetes",
+                "hypertension",
+                "heart_condition",
+                "kidney_disease",
+                "thyroid",
+                "pcos",
+                "eating_disorder",
+                "injury",
+                "other"
+              ],
+              "type": "string"
+            },
+            "maxItems": 11,
+            "title": "Medical Flags",
+            "type": "array"
+          },
+          "notes": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Injuries, preferences or anything the coach should know",
+            "title": "Notes"
+          },
+          "session_minutes": {
+            "default": 60,
+            "maximum": 150.0,
+            "minimum": 20.0,
+            "title": "Session Minutes",
+            "type": "integer"
+          },
+          "sex": {
+            "anyOf": [
+              {
+                "enum": [
+                  "female",
+                  "male",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Needed when the gym hasn't recorded it",
+            "title": "Sex"
+          },
+          "training_place": {
+            "default": "gym",
+            "enum": [
+              "gym",
+              "home",
+              "bodyweight"
+            ],
+            "title": "Training Place",
+            "type": "string"
+          },
+          "weight_kg": {
+            "anyOf": [
+              {
+                "maximum": 350.0,
+                "minimum": 20.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "title": "Weight Kg"
+          }
+        },
+        "required": [
+          "goal",
+          "height_cm",
+          "weight_kg"
+        ],
+        "title": "MemberOnboardingIn",
         "type": "object"
       },
       "MemberPaymentCreate": {
@@ -15281,6 +15700,215 @@
           "owner_invitation"
         ],
         "title": "OnboardOut",
+        "type": "object"
+      },
+      "OnboardingPlanOut": {
+        "properties": {
+          "delivered": {
+            "default": false,
+            "description": "Published and assigned to the member (else awaiting review)",
+            "title": "Delivered",
+            "type": "boolean"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "plan_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Name"
+          },
+          "status": {
+            "enum": [
+              "none",
+              "queued",
+              "running",
+              "succeeded",
+              "failed",
+              "unavailable"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status"
+        ],
+        "title": "OnboardingPlanOut",
+        "type": "object"
+      },
+      "OnboardingPrefill": {
+        "properties": {
+          "activity_level": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Activity Level"
+          },
+          "allergies": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Allergies",
+            "type": "array"
+          },
+          "date_of_birth": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Of Birth"
+          },
+          "dietary_preference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Dietary Preference"
+          },
+          "food_restrictions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Food Restrictions",
+            "type": "array"
+          },
+          "height_cm": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Height Cm"
+          },
+          "sex": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sex"
+          },
+          "weight_kg": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Weight Kg"
+          }
+        },
+        "required": [
+          "date_of_birth",
+          "sex",
+          "height_cm",
+          "weight_kg",
+          "activity_level",
+          "dietary_preference",
+          "food_restrictions",
+          "allergies"
+        ],
+        "title": "OnboardingPrefill",
+        "type": "object"
+      },
+      "OnboardingStatusOut": {
+        "properties": {
+          "available": {
+            "description": "The gym offers generated plans and the server has AI",
+            "title": "Available",
+            "type": "boolean"
+          },
+          "diet": {
+            "$ref": "#/components/schemas/DietChangeOut"
+          },
+          "kinds": {
+            "description": "Plans that can be generated for this member",
+            "items": {
+              "enum": [
+                "workout",
+                "nutrition"
+              ],
+              "type": "string"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "needs_onboarding": {
+            "description": "Show the questionnaire: plans can be generated and none were requested yet",
+            "title": "Needs Onboarding",
+            "type": "boolean"
+          },
+          "nutrition": {
+            "$ref": "#/components/schemas/OnboardingPlanOut"
+          },
+          "prefill": {
+            "$ref": "#/components/schemas/OnboardingPrefill"
+          },
+          "review_required": {
+            "description": "Plans wait for a trainer before the member sees them",
+            "title": "Review Required",
+            "type": "boolean"
+          },
+          "skipped": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Plans not requested (with the reason), on submit only",
+            "title": "Skipped",
+            "type": "object"
+          },
+          "workout": {
+            "$ref": "#/components/schemas/OnboardingPlanOut"
+          }
+        },
+        "required": [
+          "available",
+          "needs_onboarding",
+          "review_required",
+          "kinds",
+          "workout",
+          "nutrition",
+          "prefill",
+          "diet"
+        ],
+        "title": "OnboardingStatusOut",
         "type": "object"
       },
       "OptionIn": {
@@ -36725,6 +37353,151 @@
           }
         ],
         "summary": "Log Meal",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/onboarding": {
+      "get": {
+        "description": "Whether to show the first-run questionnaire, and progress of the member's own plans.",
+        "operationId": "my_onboarding_api_v1_me_onboarding_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Onboarding",
+        "tags": [
+          "me"
+        ]
+      },
+      "post": {
+        "description": "Save the member's answers and generate their workout and meal plans.",
+        "operationId": "start_onboarding_api_v1_me_onboarding_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemberOnboardingIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Start Onboarding",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/onboarding/diet": {
+      "post": {
+        "description": "Change food preferences and rebuild the member's own meal plan (see ``diet`` in the\nstatus for whether it's allowed now).",
+        "operationId": "change_diet_api_v1_me_onboarding_diet_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DietChangeIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Change Diet",
+        "tags": [
+          "me"
+        ]
+      }
+    },
+    "/api/v1/me/onboarding/retry": {
+      "post": {
+        "operationId": "retry_onboarding_api_v1_me_onboarding_retry_post",
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnboardingStatusOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Retry Onboarding",
         "tags": [
           "me"
         ]

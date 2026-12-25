@@ -3745,6 +3745,68 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/me/onboarding": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Onboarding
+         * @description Whether to show the first-run questionnaire, and progress of the member's own plans.
+         */
+        get: operations["my_onboarding_api_v1_me_onboarding_get"];
+        put?: never;
+        /**
+         * Start Onboarding
+         * @description Save the member's answers and generate their workout and meal plans.
+         */
+        post: operations["start_onboarding_api_v1_me_onboarding_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/onboarding/diet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change Diet
+         * @description Change food preferences and rebuild the member's own meal plan (see ``diet`` in the
+         *     status for whether it's allowed now).
+         */
+        post: operations["change_diet_api_v1_me_onboarding_diet_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/me/onboarding/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Retry Onboarding */
+        post: operations["retry_onboarding_api_v1_me_onboarding_retry_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/me/payments": {
         parameters: {
             query?: never;
@@ -6437,6 +6499,61 @@ export interface components {
             /** Timezone */
             timezone?: string | null;
         };
+        /**
+         * DietChangeIn
+         * @description New food preferences; the member's meal plan is rebuilt from them.
+         */
+        DietChangeIn: {
+            /** Allergies */
+            allergies?: string[];
+            /** Cuisine */
+            cuisine?: string | null;
+            /**
+             * Dietary Preference
+             * @enum {string}
+             */
+            dietary_preference: "veg" | "vegan" | "eggetarian" | "non_veg" | "jain";
+            /** Food Restrictions */
+            food_restrictions?: string[];
+            /**
+             * Meals Per Day
+             * @default 4
+             */
+            meals_per_day: number;
+            /** Notes */
+            notes?: string | null;
+        };
+        /** DietChangeOut */
+        DietChangeOut: {
+            /** Allowed */
+            allowed: boolean;
+            /**
+             * Blocked By
+             * @description unavailable: not offered; setup: answer the questionnaire first; trainer: the meal plan is the trainer's; busy: a plan is being built; limit: weekly limit
+             */
+            blocked_by?: ("unavailable" | "setup" | "trainer" | "busy" | "limit") | null;
+            current: components["schemas"]["DietPrefs"];
+            /**
+             * Next On
+             * @description When blocked_by=limit
+             */
+            next_on?: string | null;
+            /** Reason */
+            reason?: string | null;
+        };
+        /** DietPrefs */
+        DietPrefs: {
+            /** Allergies */
+            allergies: string[];
+            /** Cuisine */
+            cuisine: string | null;
+            /** Dietary Preference */
+            dietary_preference: string | null;
+            /** Food Restrictions */
+            food_restrictions: string[];
+            /** Meals Per Day */
+            meals_per_day: number;
+        };
         /** EmergencyContact */
         EmergencyContact: {
             /** Name */
@@ -7478,6 +7595,12 @@ export interface components {
              */
             date_format: "DD/MM/YYYY" | "MM/DD/YYYY" | "YYYY-MM-DD";
             /**
+             * Member Ai Plans
+             * @default auto_publish
+             * @enum {string}
+             */
+            member_ai_plans: "auto_publish" | "trainer_review" | "off";
+            /**
              * Raw Event Retention Days
              * @default 180
              */
@@ -7499,6 +7622,8 @@ export interface components {
             bmi_asian_cutoffs?: boolean | null;
             /** Date Format */
             date_format?: ("DD/MM/YYYY" | "MM/DD/YYYY" | "YYYY-MM-DD") | null;
+            /** Member Ai Plans */
+            member_ai_plans?: ("auto_publish" | "trainer_review" | "off") | null;
             /** Raw Event Retention Days */
             raw_event_retention_days?: number | null;
             /** Week Starts On */
@@ -8369,6 +8494,85 @@ export interface components {
              * @enum {string}
              */
             status: "none" | "scheduled" | "active" | "frozen" | "grace" | "expired";
+        };
+        /** MemberOnboardingIn */
+        MemberOnboardingIn: {
+            /**
+             * Activity Level
+             * @default light
+             * @enum {string}
+             */
+            activity_level: "sedentary" | "light" | "moderate" | "active" | "very_active";
+            /** Allergies */
+            allergies?: string[];
+            /** Cuisine */
+            cuisine?: string | null;
+            /**
+             * Date Of Birth
+             * @description Needed when the gym hasn't recorded it
+             */
+            date_of_birth?: string | null;
+            /**
+             * Days Per Week
+             * @default 3
+             */
+            days_per_week: number;
+            /**
+             * Dietary Preference
+             * @default non_veg
+             * @enum {string}
+             */
+            dietary_preference: "veg" | "vegan" | "eggetarian" | "non_veg" | "jain";
+            /** Food Restrictions */
+            food_restrictions?: string[];
+            /**
+             * Goal
+             * @enum {string}
+             */
+            goal: "lose_fat" | "build_muscle" | "get_stronger" | "improve_endurance" | "stay_fit";
+            /**
+             * Health Data Consent
+             * @default false
+             */
+            health_data_consent: boolean;
+            /** Height Cm */
+            height_cm: number | string;
+            /**
+             * Level
+             * @default beginner
+             * @enum {string}
+             */
+            level: "beginner" | "intermediate" | "advanced";
+            /**
+             * Meals Per Day
+             * @default 4
+             */
+            meals_per_day: number;
+            /** Medical Flags */
+            medical_flags?: ("pregnancy" | "lactation" | "diabetes" | "hypertension" | "heart_condition" | "kidney_disease" | "thyroid" | "pcos" | "eating_disorder" | "injury" | "other")[];
+            /**
+             * Notes
+             * @description Injuries, preferences or anything the coach should know
+             */
+            notes?: string | null;
+            /**
+             * Session Minutes
+             * @default 60
+             */
+            session_minutes: number;
+            /**
+             * Sex
+             * @description Needed when the gym hasn't recorded it
+             */
+            sex?: ("female" | "male" | "other") | null;
+            /**
+             * Training Place
+             * @default gym
+             * @enum {string}
+             */
+            training_place: "gym" | "home" | "bodyweight";
+            /** Weight Kg */
+            weight_kg: number | string;
         };
         /** MemberPaymentCreate */
         MemberPaymentCreate: {
@@ -9364,6 +9568,77 @@ export interface components {
         OnboardOut: {
             gym: components["schemas"]["GymOut"];
             owner_invitation: components["schemas"]["InvitationBrief"];
+        };
+        /** OnboardingPlanOut */
+        OnboardingPlanOut: {
+            /**
+             * Delivered
+             * @description Published and assigned to the member (else awaiting review)
+             * @default false
+             */
+            delivered: boolean;
+            /** Error */
+            error?: string | null;
+            /** Plan Name */
+            plan_name?: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "none" | "queued" | "running" | "succeeded" | "failed" | "unavailable";
+        };
+        /** OnboardingPrefill */
+        OnboardingPrefill: {
+            /** Activity Level */
+            activity_level: string | null;
+            /** Allergies */
+            allergies: string[];
+            /** Date Of Birth */
+            date_of_birth: string | null;
+            /** Dietary Preference */
+            dietary_preference: string | null;
+            /** Food Restrictions */
+            food_restrictions: string[];
+            /** Height Cm */
+            height_cm: string | null;
+            /** Sex */
+            sex: string | null;
+            /** Weight Kg */
+            weight_kg: string | null;
+        };
+        /** OnboardingStatusOut */
+        OnboardingStatusOut: {
+            /**
+             * Available
+             * @description The gym offers generated plans and the server has AI
+             */
+            available: boolean;
+            diet: components["schemas"]["DietChangeOut"];
+            /**
+             * Kinds
+             * @description Plans that can be generated for this member
+             */
+            kinds: ("workout" | "nutrition")[];
+            /**
+             * Needs Onboarding
+             * @description Show the questionnaire: plans can be generated and none were requested yet
+             */
+            needs_onboarding: boolean;
+            nutrition: components["schemas"]["OnboardingPlanOut"];
+            prefill: components["schemas"]["OnboardingPrefill"];
+            /**
+             * Review Required
+             * @description Plans wait for a trainer before the member sees them
+             */
+            review_required: boolean;
+            /**
+             * Skipped
+             * @description Plans not requested (with the reason), on submit only
+             */
+            skipped?: {
+                [key: string]: string;
+            };
+            workout: components["schemas"]["OnboardingPlanOut"];
         };
         /** OptionIn */
         OptionIn: {
@@ -20202,6 +20477,112 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_onboarding_api_v1_me_onboarding_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingStatusOut"];
+                };
+            };
+        };
+    };
+    start_onboarding_api_v1_me_onboarding_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MemberOnboardingIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingStatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_diet_api_v1_me_onboarding_diet_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DietChangeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingStatusOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    retry_onboarding_api_v1_me_onboarding_retry_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnboardingStatusOut"];
                 };
             };
         };
