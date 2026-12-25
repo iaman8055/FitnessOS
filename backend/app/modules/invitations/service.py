@@ -8,6 +8,7 @@ permissions are a subset of their own, and only owners can invite owners.
 import uuid
 from dataclasses import dataclass
 from datetime import timedelta
+from html import escape
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -15,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.clock import utcnow
 from app.core.errors import ConflictError, ForbiddenError, NotFoundError, ValidationFailedError
 from app.core.resources import Resources
+from app.integrations.email import templates as email_tpl
 from app.integrations.email.base import OutgoingEmail
 from app.modules.audit import service as audit
 from app.modules.auth.models import TokenScope, User, UserStatus
@@ -67,16 +69,78 @@ class InvitationService:
         self.res = res
         self.settings = res.settings
 
-    def _email(self, gym_name: str, inv: Invitation, token: str) -> OutgoingEmail:
+    def _email(self, gym: Gym, inv: Invitation, token: str) -> OutgoingEmail:
         link = f"{self.settings.public_app_url}/invite#token={token}"
+        days = self.settings.invitation_ttl_days
+        copy: dict[str, tuple[str, str, str]] = {
+            GymUserKind.OWNER: (
+                f"{gym.name} is set up on FitnessOS and you're its owner",
+                "Set a password to open your gym dashboard: members, payments, staff, "
+                "attendance and reports in one place.",
+                "Set up my account",
+            ),
+            GymUserKind.STAFF: (
+                f"You've been added to the {gym.name} team",
+                "Set a password to start using the gym dashboard.",
+                "Join the team",
+            ),
+            GymUserKind.TRAINER: (
+                f"{gym.name} has added you as a trainer",
+                "Set a password to see your members, sessions and workout plans.",
+                "Join as trainer",
+            ),
+            GymUserKind.MEMBER: (
+                f"Your {gym.name} member app is ready",
+                "Set a password to see your membership, workouts, progress and payments. "
+                "You can add it to your phone's home screen like an app.",
+                "Open my member app",
+            ),
+        }
+        what = copy.get(
+            inv.kind,
+            (
+                f"You're invited to {gym.name}",
+                "Set a password to get started.",
+                "Accept invitation",
+            ),
+        )
+        title, lead, cta = what
+        rows = [
+            email_tpl.Row("Gym", gym.name),
+            email_tpl.Row("Your sign-in email", inv.email),
+            email_tpl.Row("Link expires in", f"{days} days"),
+        ]
+        html = email_tpl.layout(
+            title=title,
+            preheader=f"{lead} The link expires in {days} days.",
+            brand=gym.name,
+            body=(
+                email_tpl.paragraph(f"Hi {inv.full_name},")
+                + email_tpl.paragraph(lead)
+                + email_tpl.button(cta, link)
+                + email_tpl.details(rows)
+                + email_tpl.paragraph(
+                    "If the button doesn't work, copy this link into your browser:"
+                )
+                + f'<p style="margin:0 0 14px;font-size:13px;word-break:break-all;color:#5f6663">'
+                f"{escape(link)}</p>"
+            ),
+            footer="If you weren't expecting this invitation, you can ignore this email.",
+        )
+        text = (
+            f"Hi {inv.full_name},\n\n{title}.\n{lead}\n\n"
+            f"{cta}: {link}\n\n"
+            f"Gym: {gym.name}\nYour sign-in email: {inv.email}\n"
+            f"The link expires in {days} days.\n\n"
+            "If you weren't expecting this invitation, you can ignore this email.\n"
+        )
         return OutgoingEmail(
             to=inv.email,
-            subject=f"You're invited to {gym_name} on FitnessOS",
-            text=(
-                f"Hi {inv.full_name},\n\n{gym_name} has invited you to FitnessOS.\n"
-                f"Accept the invitation (valid for {self.settings.invitation_ttl_days} days):\n\n"
-                f"{link}\n\nIf you weren't expecting this, you can ignore this email.\n"
-            ),
+            subject=f"{title}",
+            text=text,
+            html=html,
+            from_name=f"{gym.name} via FitnessOS",
+            reply_to=gym.contact_email or None,
         )
 
     async def create(
@@ -148,6 +212,7 @@ class InvitationService:
         role: Role,
         invited_by: uuid.UUID | None,
         ip: str | None,
+        phone: str | None = None,
     ) -> tuple[Invitation, OutgoingEmail]:
         """Insert an invitation inside the caller's tenant transaction (no permission checks:
         callers are platform onboarding or ``create``). Replaces any pending one for the email."""
@@ -167,6 +232,7 @@ class InvitationService:
             gym_id=gym.id,
             email=email,
             full_name=full_name,
+            phone=phone,
             kind=kind,
             role_id=role.id,
             token_hash=digest(secret),
@@ -185,7 +251,7 @@ class InvitationService:
             changes={"kind": kind, "role_id": str(role.id)},
             ip=ip,
         )
-        return inv, self._email(gym.name, inv, f"{gym.id}.{secret}")
+        return inv, self._email(gym, inv, f"{gym.id}.{secret}")
 
     async def list(
         self, ctx: RequestContext, *, page: int, page_size: int, status: str | None
@@ -329,9 +395,15 @@ class InvitationService:
             else:
                 name = (full_name or inv.full_name).strip()
                 validate_new_password(password, inv.email, name)
+                # The phone given at invitation (e.g. the owner's at registration), unless another
+                # account already uses it (phones are unique sign-in identifiers).
+                phone = inv.phone
+                if phone and await s.scalar(select(User.id).where(User.phone == phone)):
+                    phone = None
                 user = User(
                     email=inv.email,
                     full_name=name,
+                    phone=phone,
                     password_hash=await hash_password(password),
                     password_changed_at=now,
                     email_verified_at=now,

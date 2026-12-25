@@ -7,6 +7,7 @@ import { useState, type ReactNode } from "react";
 
 import { GymBrand } from "@/components/layouts/gym-brand";
 import { Logo } from "@/components/layouts/logo";
+import { TopLoadingBar } from "@/components/states/quote-loader";
 import { Button } from "@/components/ui/button";
 import { AccountMenu } from "@/features/auth/account-menu";
 import { SupportBanner } from "@/features/auth/support-banner";
@@ -77,7 +78,7 @@ export function ConsoleShell({
       {/* Desktop sidebar */}
       <aside
         className={cn(
-          "sticky top-0 hidden h-dvh shrink-0 flex-col bg-obsidian transition-[width] duration-200 lg:flex",
+          "sticky top-0 hidden h-dvh shrink-0 flex-col bg-obsidian transition-[width] duration-200 lg:flex print:!hidden",
           collapsed ? "w-16" : "w-62",
         )}
       >
@@ -131,8 +132,9 @@ export function ConsoleShell({
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
+        <TopLoadingBar />
         <SupportBanner />
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-surface px-4 lg:px-6">
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-3 border-b border-border bg-surface px-4 print:hidden lg:px-6">
           <Button
             variant="ghost"
             size="icon"
@@ -162,7 +164,7 @@ export function ConsoleShell({
             <AccountMenu />
           </div>
         </header>
-        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 lg:px-6">
+        <main className="mx-auto w-full max-w-7xl flex-1 px-4 py-6 print:max-w-none print:p-0 lg:px-6">
           {children}
         </main>
         <UpdateToast className="bottom-4" />

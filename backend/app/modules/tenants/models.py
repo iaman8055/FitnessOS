@@ -43,7 +43,7 @@ class Gym(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     __tablename__ = "gyms"
     __table_args__ = (
         CheckConstraint(_check_in("status", GymStatus), name="status"),
-        CheckConstraint("slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'", name="slug_format"),
+        CheckConstraint("slug ~ '^[a-z0-9]+([_-][a-z0-9]+)*$'", name="slug_format"),
     )
 
     name: Mapped[str] = mapped_column(String(120), nullable=False)
@@ -62,6 +62,7 @@ class Gym(UUIDPrimaryKeyMixin, TimestampMixin, Base):
     currency: Mapped[str] = mapped_column(
         String(3), nullable=False, default="INR", server_default="INR"
     )
+    contact_name: Mapped[str | None] = mapped_column(String(120))
     contact_email: Mapped[str | None] = mapped_column(CITEXT)
     contact_phone: Mapped[str | None] = mapped_column(String(16))
     logo_file_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))

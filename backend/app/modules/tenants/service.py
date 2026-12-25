@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.errors import ConflictError
+from app.core.errors import ConflictError, ValidationFailedError
 from app.core.ids import new_id
 from app.database.session import Database
 from app.modules.staff.models import GymUserRole, Role
@@ -63,7 +63,9 @@ async def create_gym(
     gym_id = new_id()
     async with db.tenant_transaction(gym_id) as session:
         if await session.scalar(select(Gym.id).where(Gym.slug == slug)):
-            raise ConflictError("A gym with this web address already exists", code="DUPLICATE")
+            raise ValidationFailedError(
+                "This web address is taken. Choose another.", field="slug", code="DUPLICATE"
+            )
         gym = Gym(
             id=gym_id,
             name=name,

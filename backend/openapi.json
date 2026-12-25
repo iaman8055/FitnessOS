@@ -8111,27 +8111,21 @@
         "additionalProperties": false,
         "properties": {
           "contact_email": {
-            "anyOf": [
-              {
-                "format": "email",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Contact Email"
+            "format": "email",
+            "title": "Contact Email",
+            "type": "string"
+          },
+          "contact_name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Contact Name",
+            "type": "string"
           },
           "contact_phone": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Contact Phone"
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Contact Phone",
+            "type": "string"
           },
           "country": {
             "default": "IN",
@@ -8146,16 +8140,10 @@
             "type": "string"
           },
           "legal_name": {
-            "anyOf": [
-              {
-                "maxLength": 200,
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Legal Name"
+            "maxLength": 200,
+            "minLength": 2,
+            "title": "Legal Name",
+            "type": "string"
           },
           "name": {
             "maxLength": 120,
@@ -8167,17 +8155,10 @@
             "$ref": "#/components/schemas/OwnerIn"
           },
           "plan_id": {
-            "anyOf": [
-              {
-                "format": "uuid",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
             "description": "SaaS plan to subscribe to",
-            "title": "Plan Id"
+            "format": "uuid",
+            "title": "Plan Id",
+            "type": "string"
           },
           "price_id": {
             "anyOf": [
@@ -8196,7 +8177,7 @@
               {
                 "maxLength": 63,
                 "minLength": 2,
-                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "pattern": "^[a-z0-9]+([_-][a-z0-9]+)*$",
                 "type": "string"
               },
               {
@@ -8218,7 +8199,12 @@
         },
         "required": [
           "name",
-          "owner"
+          "legal_name",
+          "contact_name",
+          "contact_email",
+          "contact_phone",
+          "owner",
+          "plan_id"
         ],
         "title": "GymCreate",
         "type": "object"
@@ -8354,6 +8340,17 @@
             ],
             "title": "Contact Email"
           },
+          "contact_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Name"
+          },
           "contact_phone": {
             "anyOf": [
               {
@@ -8413,6 +8410,12 @@
             "title": "Name",
             "type": "string"
           },
+          "online_users": {
+            "default": 0,
+            "description": "Owners/staff signed in and active in the last 20 minutes",
+            "title": "Online Users",
+            "type": "integer"
+          },
           "owner_email": {
             "anyOf": [
               {
@@ -8449,6 +8452,18 @@
             "title": "Pending Owner Invitations",
             "type": "array"
           },
+          "plan_ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Ends At"
+          },
           "plan_name": {
             "anyOf": [
               {
@@ -8459,6 +8474,18 @@
               }
             ],
             "title": "Plan Name"
+          },
+          "plan_started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Started At"
           },
           "settings": {
             "$ref": "#/components/schemas/GymSettings"
@@ -8770,6 +8797,17 @@
             ],
             "title": "Contact Email"
           },
+          "contact_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Name"
+          },
           "contact_phone": {
             "anyOf": [
               {
@@ -8818,6 +8856,12 @@
             "title": "Name",
             "type": "string"
           },
+          "online_users": {
+            "default": 0,
+            "description": "Owners/staff signed in and active in the last 20 minutes",
+            "title": "Online Users",
+            "type": "integer"
+          },
           "owner_email": {
             "anyOf": [
               {
@@ -8840,6 +8884,18 @@
             ],
             "title": "Owner Name"
           },
+          "plan_ends_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Ends At"
+          },
           "plan_name": {
             "anyOf": [
               {
@@ -8850,6 +8906,18 @@
               }
             ],
             "title": "Plan Name"
+          },
+          "plan_started_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plan Started At"
           },
           "slug": {
             "title": "Slug",
@@ -9306,6 +9374,18 @@
             ],
             "title": "Contact Email"
           },
+          "contact_name": {
+            "anyOf": [
+              {
+                "maxLength": 120,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contact Name"
+          },
           "contact_phone": {
             "anyOf": [
               {
@@ -9381,7 +9461,7 @@
               {
                 "maxLength": 63,
                 "minLength": 2,
-                "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+                "pattern": "^[a-z0-9]+([_-][a-z0-9]+)*$",
                 "type": "string"
               },
               {
@@ -9533,6 +9613,17 @@
             "format": "uuid",
             "title": "Id",
             "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
           }
         },
         "required": [
@@ -9736,6 +9827,80 @@
           "expires_at"
         ],
         "title": "InviteOut",
+        "type": "object"
+      },
+      "InvoiceDocumentOut": {
+        "properties": {
+          "customer": {
+            "$ref": "#/components/schemas/Party"
+          },
+          "gym_url": {
+            "title": "Gym Url",
+            "type": "string"
+          },
+          "invoice": {
+            "$ref": "#/components/schemas/InvoiceOut"
+          },
+          "owner_email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Email"
+          },
+          "owner_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Name"
+          },
+          "owner_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Phone"
+          },
+          "payments": {
+            "items": {
+              "$ref": "#/components/schemas/PaymentLine"
+            },
+            "title": "Payments",
+            "type": "array"
+          },
+          "seller": {
+            "$ref": "#/components/schemas/Party"
+          },
+          "timezone": {
+            "title": "Timezone",
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoice",
+          "seller",
+          "customer",
+          "timezone",
+          "payments",
+          "owner_name",
+          "owner_email",
+          "owner_phone",
+          "gym_url"
+        ],
+        "title": "InvoiceDocumentOut",
         "type": "object"
       },
       "InvoiceOut": {
@@ -15385,11 +15550,18 @@
             "minLength": 1,
             "title": "Full Name",
             "type": "string"
+          },
+          "phone": {
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Phone",
+            "type": "string"
           }
         },
         "required": [
           "full_name",
-          "email"
+          "email",
+          "phone"
         ],
         "title": "OwnerIn",
         "type": "object"
@@ -15813,6 +15985,70 @@
         "title": "ParticipantOut",
         "type": "object"
       },
+      "Party": {
+        "properties": {
+          "address": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Address",
+            "type": "array"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "legal_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Legal Name"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "tax_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tax Id"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "Party",
+        "type": "object"
+      },
       "PaymentCreate": {
         "additionalProperties": false,
         "properties": {
@@ -15863,6 +16099,42 @@
           "method"
         ],
         "title": "PaymentCreate",
+        "type": "object"
+      },
+      "PaymentLine": {
+        "properties": {
+          "amount_minor": {
+            "title": "Amount Minor",
+            "type": "integer"
+          },
+          "method": {
+            "title": "Method",
+            "type": "string"
+          },
+          "received_at": {
+            "format": "date-time",
+            "title": "Received At",
+            "type": "string"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reference"
+          }
+        },
+        "required": [
+          "amount_minor",
+          "method",
+          "reference",
+          "received_at"
+        ],
+        "title": "PaymentLine",
         "type": "object"
       },
       "PaymentOut": {
@@ -18485,6 +18757,26 @@
         "title": "ReportQuery",
         "type": "object"
       },
+      "ResendInvitation": {
+        "additionalProperties": false,
+        "properties": {
+          "email": {
+            "anyOf": [
+              {
+                "format": "email",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Send to this address instead (if the old one isn't reachable)",
+            "title": "Email"
+          }
+        },
+        "title": "ResendInvitation",
+        "type": "object"
+      },
       "ResetPasswordRequest": {
         "additionalProperties": false,
         "properties": {
@@ -19012,6 +19304,26 @@
         "title": "SendBody",
         "type": "object"
       },
+      "SendInvoiceEmail": {
+        "additionalProperties": false,
+        "properties": {
+          "to": {
+            "anyOf": [
+              {
+                "format": "email",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Defaults to the owner's email, then the gym's contact email",
+            "title": "To"
+          }
+        },
+        "title": "SendInvoiceEmail",
+        "type": "object"
+      },
       "SendRules": {
         "properties": {
           "account_connected": {
@@ -19045,6 +19357,19 @@
           "blocked_reason"
         ],
         "title": "SendRules",
+        "type": "object"
+      },
+      "SentOut": {
+        "properties": {
+          "sent_to": {
+            "title": "Sent To",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sent_to"
+        ],
+        "title": "SentOut",
         "type": "object"
       },
       "SessionOut": {
@@ -19271,6 +19596,29 @@
           "avg_check_ins"
         ],
         "title": "Slot",
+        "type": "object"
+      },
+      "SlugCheckOut": {
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "slug": {
+            "title": "Slug",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slug",
+          "available",
+          "message"
+        ],
+        "title": "SlugCheckOut",
         "type": "object"
       },
       "StaffOut": {
@@ -27704,6 +28052,54 @@
         "summary": "Revoke Invitation",
         "tags": [
           "invitations"
+        ]
+      }
+    },
+    "/api/v1/gym/invoices/{invoice_id}": {
+      "get": {
+        "operationId": "my_invoice_api_v1_gym_invoices__invoice_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invoice_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invoice Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceDocumentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "My Invoice",
+        "tags": [
+          "billing"
         ]
       }
     },
@@ -37298,6 +37694,40 @@
               "title": "Page Size",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "sort",
+            "required": false,
+            "schema": {
+              "default": "created_at",
+              "enum": [
+                "created_at",
+                "name",
+                "status",
+                "owner",
+                "plan",
+                "plan_ends_at",
+                "members",
+                "online"
+              ],
+              "title": "Sort",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "order",
+            "required": false,
+            "schema": {
+              "default": "desc",
+              "enum": [
+                "asc",
+                "desc"
+              ],
+              "title": "Order",
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -37372,6 +37802,73 @@
           }
         ],
         "summary": "Create Gym",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/api/v1/platform/gyms/slug-check": {
+      "get": {
+        "description": "Whether a web address is valid and free (for the registration and edit forms).",
+        "operationId": "check_slug_api_v1_platform_gyms_slug_check_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "slug",
+            "required": true,
+            "schema": {
+              "maxLength": 63,
+              "minLength": 1,
+              "title": "Slug",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "exclude_gym_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "uuid",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Exclude Gym Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SlugCheckOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Check Slug",
         "tags": [
           "platform"
         ]
@@ -37761,6 +38258,74 @@
           }
         ],
         "summary": "Invite Owner",
+        "tags": [
+          "platform"
+        ]
+      }
+    },
+    "/api/v1/platform/gyms/{gym_id}/owner-invitations/{invitation_id}/resend": {
+      "post": {
+        "operationId": "resend_owner_invitation_api_v1_platform_gyms__gym_id__owner_invitations__invitation_id__resend_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "gym_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Gym Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "invitation_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invitation Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResendInvitation"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitationBrief"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Resend Owner Invitation",
         "tags": [
           "platform"
         ]
@@ -38250,6 +38815,54 @@
         ]
       }
     },
+    "/api/v1/platform/invoices/{invoice_id}": {
+      "get": {
+        "operationId": "get_invoice_api_v1_platform_invoices__invoice_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invoice_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invoice Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceDocumentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Invoice",
+        "tags": [
+          "billing"
+        ]
+      }
+    },
     "/api/v1/platform/invoices/{invoice_id}/payments": {
       "post": {
         "operationId": "record_payment_api_v1_platform_invoices__invoice_id__payments_post",
@@ -38321,6 +38934,64 @@
         "summary": "Record Payment",
         "tags": [
           "platform-billing"
+        ]
+      }
+    },
+    "/api/v1/platform/invoices/{invoice_id}/send-email": {
+      "post": {
+        "operationId": "send_invoice_email_api_v1_platform_invoices__invoice_id__send_email_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invoice_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Invoice Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SendInvoiceEmail"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SentOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Send Invoice Email",
+        "tags": [
+          "billing"
         ]
       }
     },

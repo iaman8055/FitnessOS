@@ -86,7 +86,8 @@
   --color-ring: var(--ring);
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-manrope), var(--font-inter), ui-sans-serif, sans-serif;
+  --font-display:
+    var(--font-manrope), var(--font-inter), ui-sans-serif, sans-serif;
 
   --radius-sm: 8px;
   --radius-md: 12px;
@@ -134,8 +135,49 @@
     transform: translateY(0);
   }
 }
+@keyframes loading-bar {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+@keyframes quote-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+@keyframes quote-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.08);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   dialog[open] {
     animation: none !important;
+  }
+  [class*="animate-[quote-"] {
+    animation: none !important;
+  }
+}
+
+/* Printing an invoice: A4 page, white background, no app chrome (hidden with print: classes). */
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+  body {
+    background: #ffffff !important;
   }
 }

@@ -38,6 +38,7 @@ from app.modules.payments.router import router as payments_router
 from app.modules.platform_admin.router import router as platform_router
 from app.modules.reports import router as reports
 from app.modules.staff.router import router as staff_router
+from app.modules.subscriptions import invoice_docs
 from app.modules.subscriptions.router import gym_router as billing_gym_router
 from app.modules.subscriptions.router import platform_router as billing_platform_router
 from app.modules.trainers.router import (
@@ -109,6 +110,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(platform_router, prefix=f"{api}/platform")
     app.include_router(billing_platform_router, prefix=f"{api}/platform")
     app.include_router(billing_gym_router, prefix=f"{api}/gym")
+    app.include_router(invoice_docs.platform_router, prefix=f"{api}/platform")
+    app.include_router(invoice_docs.gym_router, prefix=f"{api}/gym")
     app.include_router(members_router, prefix=f"{api}/gym/members")
     app.include_router(membership_plans_router, prefix=f"{api}/gym/membership-plans")
     app.include_router(terms_router, prefix=f"{api}/gym/member-subscriptions")

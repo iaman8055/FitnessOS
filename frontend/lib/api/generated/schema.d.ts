@@ -1390,6 +1390,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/gym/invoices/{invoice_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Invoice */
+        get: operations["my_invoice_api_v1_gym_invoices__invoice_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/gym/leads": {
         parameters: {
             query?: never;
@@ -4080,6 +4097,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/gyms/slug-check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Check Slug
+         * @description Whether a web address is valid and free (for the registration and edit forms).
+         */
+        get: operations["check_slug_api_v1_platform_gyms_slug_check_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/gyms/{gym_id}": {
         parameters: {
             query?: never;
@@ -4164,6 +4201,23 @@ export interface paths {
         put?: never;
         /** Invite Owner */
         post: operations["invite_owner_api_v1_platform_gyms__gym_id__owner_invitations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/gyms/{gym_id}/owner-invitations/{invitation_id}/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resend Owner Invitation */
+        post: operations["resend_owner_invitation_api_v1_platform_gyms__gym_id__owner_invitations__invitation_id__resend_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4290,6 +4344,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/invoices/{invoice_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Invoice */
+        get: operations["get_invoice_api_v1_platform_invoices__invoice_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/invoices/{invoice_id}/payments": {
         parameters: {
             query?: never;
@@ -4301,6 +4372,23 @@ export interface paths {
         put?: never;
         /** Record Payment */
         post: operations["record_payment_api_v1_platform_invoices__invoice_id__payments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/invoices/{invoice_id}/send-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Invoice Email */
+        post: operations["send_invoice_email_api_v1_platform_invoices__invoice_id__send_email_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -7063,10 +7151,15 @@ export interface components {
         };
         /** GymCreate */
         GymCreate: {
-            /** Contact Email */
-            contact_email?: string | null;
+            /**
+             * Contact Email
+             * Format: email
+             */
+            contact_email: string;
+            /** Contact Name */
+            contact_name: string;
             /** Contact Phone */
-            contact_phone?: string | null;
+            contact_phone: string;
             /**
              * Country
              * @default IN
@@ -7078,15 +7171,16 @@ export interface components {
              */
             currency: string;
             /** Legal Name */
-            legal_name?: string | null;
+            legal_name: string;
             /** Name */
             name: string;
             owner: components["schemas"]["OwnerIn"];
             /**
              * Plan Id
+             * Format: uuid
              * @description SaaS plan to subscribe to
              */
-            plan_id?: string | null;
+            plan_id: string;
             /** Price Id */
             price_id?: string | null;
             /** Slug */
@@ -7135,6 +7229,8 @@ export interface components {
             brand_color?: string | null;
             /** Contact Email */
             contact_email: string | null;
+            /** Contact Name */
+            contact_name?: string | null;
             /** Contact Phone */
             contact_phone: string | null;
             /** Country */
@@ -7159,6 +7255,12 @@ export interface components {
             member_count: number;
             /** Name */
             name: string;
+            /**
+             * Online Users
+             * @description Owners/staff signed in and active in the last 20 minutes
+             * @default 0
+             */
+            online_users: number;
             /** Owner Email */
             owner_email: string | null;
             /** Owner Name */
@@ -7167,8 +7269,12 @@ export interface components {
             owners: components["schemas"]["OwnerOut"][];
             /** Pending Owner Invitations */
             pending_owner_invitations: components["schemas"]["InvitationBrief"][];
+            /** Plan Ends At */
+            plan_ends_at?: string | null;
             /** Plan Name */
             plan_name: string | null;
+            /** Plan Started At */
+            plan_started_at?: string | null;
             settings: components["schemas"]["GymSettings"];
             /** Slug */
             slug: string;
@@ -7251,6 +7357,8 @@ export interface components {
             branch_count: number;
             /** Contact Email */
             contact_email: string | null;
+            /** Contact Name */
+            contact_name?: string | null;
             /** Contact Phone */
             contact_phone: string | null;
             /** Country */
@@ -7273,12 +7381,22 @@ export interface components {
             member_count: number;
             /** Name */
             name: string;
+            /**
+             * Online Users
+             * @description Owners/staff signed in and active in the last 20 minutes
+             * @default 0
+             */
+            online_users: number;
             /** Owner Email */
             owner_email: string | null;
             /** Owner Name */
             owner_name: string | null;
+            /** Plan Ends At */
+            plan_ends_at?: string | null;
             /** Plan Name */
             plan_name: string | null;
+            /** Plan Started At */
+            plan_started_at?: string | null;
             /** Slug */
             slug: string;
             /** Staff Count */
@@ -7418,6 +7536,8 @@ export interface components {
             brand_color?: string | null;
             /** Contact Email */
             contact_email?: string | null;
+            /** Contact Name */
+            contact_name?: string | null;
             /** Contact Phone */
             contact_phone?: string | null;
             /** Country */
@@ -7494,6 +7614,8 @@ export interface components {
              * Format: uuid
              */
             id: string;
+            /** Phone */
+            phone?: string | null;
         };
         /** InvitationCreate */
         InvitationCreate: {
@@ -7580,6 +7702,24 @@ export interface components {
             email: string;
             /** Expires At */
             expires_at: string;
+        };
+        /** InvoiceDocumentOut */
+        InvoiceDocumentOut: {
+            customer: components["schemas"]["Party"];
+            /** Gym Url */
+            gym_url: string;
+            invoice: components["schemas"]["InvoiceOut"];
+            /** Owner Email */
+            owner_email: string | null;
+            /** Owner Name */
+            owner_name: string | null;
+            /** Owner Phone */
+            owner_phone: string | null;
+            /** Payments */
+            payments: components["schemas"]["PaymentLine"][];
+            seller: components["schemas"]["Party"];
+            /** Timezone */
+            timezone: string;
         };
         /** InvoiceOut */
         InvoiceOut: {
@@ -9322,6 +9462,8 @@ export interface components {
             email: string;
             /** Full Name */
             full_name: string;
+            /** Phone */
+            phone: string;
         };
         /** OwnerOut */
         OwnerOut: {
@@ -9472,6 +9614,21 @@ export interface components {
             /** Withdrawn At */
             withdrawn_at: string | null;
         };
+        /** Party */
+        Party: {
+            /** Address */
+            address?: string[];
+            /** Email */
+            email?: string | null;
+            /** Legal Name */
+            legal_name?: string | null;
+            /** Name */
+            name: string;
+            /** Phone */
+            phone?: string | null;
+            /** Tax Id */
+            tax_id?: string | null;
+        };
         /** PaymentCreate */
         PaymentCreate: {
             /** Amount Minor */
@@ -9485,6 +9642,20 @@ export interface components {
             received_at?: string | null;
             /** Reference */
             reference?: string | null;
+        };
+        /** PaymentLine */
+        PaymentLine: {
+            /** Amount Minor */
+            amount_minor: number;
+            /** Method */
+            method: string;
+            /**
+             * Received At
+             * Format: date-time
+             */
+            received_at: string;
+            /** Reference */
+            reference: string | null;
         };
         /** PaymentOut */
         PaymentOut: {
@@ -10404,6 +10575,14 @@ export interface components {
             /** Sort */
             sort?: string | null;
         };
+        /** ResendInvitation */
+        ResendInvitation: {
+            /**
+             * Email
+             * @description Send to this address instead (if the old one isn't reachable)
+             */
+            email?: string | null;
+        };
         /** ResetPasswordRequest */
         ResetPasswordRequest: {
             /** Password */
@@ -10599,6 +10778,14 @@ export interface components {
             /** Text */
             text?: string | null;
         };
+        /** SendInvoiceEmail */
+        SendInvoiceEmail: {
+            /**
+             * To
+             * @description Defaults to the owner's email, then the gym's contact email
+             */
+            to?: string | null;
+        };
         /** SendRules */
         SendRules: {
             /** Account Connected */
@@ -10609,6 +10796,11 @@ export interface components {
             can_template: boolean;
             /** Can Text */
             can_text: boolean;
+        };
+        /** SentOut */
+        SentOut: {
+            /** Sent To */
+            sent_to: string;
         };
         /** SessionOut */
         SessionOut: {
@@ -10687,6 +10879,15 @@ export interface components {
             hour: number;
             /** Weekday */
             weekday: number;
+        };
+        /** SlugCheckOut */
+        SlugCheckOut: {
+            /** Available */
+            available: boolean;
+            /** Message */
+            message: string;
+            /** Slug */
+            slug: string;
         };
         /** StaffOut */
         StaffOut: {
@@ -14879,6 +15080,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvitationOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_invoice_api_v1_gym_invoices__invoice_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceDocumentOut"];
                 };
             };
             /** @description Validation Error */
@@ -20563,6 +20795,8 @@ export interface operations {
                 status?: ("trial" | "active" | "past_due" | "suspended" | "expired" | "closed") | null;
                 page?: number;
                 page_size?: number;
+                sort?: "created_at" | "name" | "status" | "owner" | "plan" | "plan_ends_at" | "members" | "online";
+                order?: "asc" | "desc";
             };
             header?: never;
             path?: never;
@@ -20610,6 +20844,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OnboardOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_slug_api_v1_platform_gyms_slug_check_get: {
+        parameters: {
+            query: {
+                slug: string;
+                exclude_gym_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlugCheckOut"];
                 };
             };
             /** @description Validation Error */
@@ -20834,6 +21100,42 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["OwnerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvitationBrief"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resend_owner_invitation_api_v1_platform_gyms__gym_id__owner_invitations__invitation_id__resend_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                gym_id: string;
+                invitation_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResendInvitation"];
             };
         };
         responses: {
@@ -21128,6 +21430,37 @@ export interface operations {
             };
         };
     };
+    get_invoice_api_v1_platform_invoices__invoice_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceDocumentOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     record_payment_api_v1_platform_invoices__invoice_id__payments_post: {
         parameters: {
             query?: never;
@@ -21152,6 +21485,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvoiceOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    send_invoice_email_api_v1_platform_invoices__invoice_id__send_email_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoice_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SendInvoiceEmail"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SentOut"];
                 };
             };
             /** @description Validation Error */

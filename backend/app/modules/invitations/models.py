@@ -48,6 +48,7 @@ class Invitation(UUIDPrimaryKeyMixin, TenantMixin, TimestampMixin, Base):
 
     email: Mapped[str] = mapped_column(CITEXT, nullable=False)
     full_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    phone: Mapped[str | None] = mapped_column(String(16))
     kind: Mapped[str] = mapped_column(String(16), nullable=False)
     role_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), nullable=False)
     token_hash: Mapped[bytes] = mapped_column(LargeBinary(32), unique=True, nullable=False)

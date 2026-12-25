@@ -71,6 +71,11 @@ class Settings(BaseSettings):
     platform_tax_label: str = "GST"
     platform_tax_rate_bp: int = 1800  # basis points: 1800 = 18 %
     invoice_due_days: int = 7
+    # Seller details printed on invoices ("From"). Blank address/tax id lines are left out.
+    billing_company_name: str = "FitnessOS"
+    billing_company_address: str = ""
+    billing_tax_id: str = ""
+    billing_email: str = ""
     past_due_grace_days: int = 14
     # Self-serve gym signup with a trial (roadmap Q5: off by default).
     self_signup_enabled: bool = False

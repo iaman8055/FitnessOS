@@ -6,9 +6,9 @@ import { useState } from "react";
 
 import { PageHeader, Pagination, Table, Td, Th } from "@/components/data/data";
 import { EmptyState } from "@/components/states/empty-state";
+import { QuoteLoader } from "@/components/states/quote-loader";
 import { ErrorState } from "@/components/states/error-state";
 import { Badge } from "@/components/ui/badge";
-import { Skeleton } from "@/components/ui/skeleton";
 import { formatDateTime, humanize } from "@/lib/format";
 
 import { useActivity } from "./api";
@@ -42,7 +42,7 @@ export function ActivityView() {
         }
       />
       {isPending ? (
-        <Skeleton className="h-96" />
+        <QuoteLoader label="Loading activity" />
       ) : error ? (
         <ErrorState
           error={error}

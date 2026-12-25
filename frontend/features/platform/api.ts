@@ -6,6 +6,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
 
 import { api, unwrap } from "@/lib/api/client";
 import type { components } from "@/lib/api/generated/schema";
@@ -33,10 +34,22 @@ export function useDashboard() {
   });
 }
 
+export type GymSort =
+  | "created_at"
+  | "name"
+  | "status"
+  | "owner"
+  | "plan"
+  | "plan_ends_at"
+  | "members"
+  | "online";
+
 export function useGyms(params: {
   q?: string;
   status?: GymStatus;
   page: number;
+  sort?: GymSort;
+  order?: "asc" | "desc";
 }) {
   return useQuery({
     queryKey: platformKeys.gyms(params),
@@ -50,6 +63,8 @@ export function useGyms(params: {
               status: params.status,
               page: params.page,
               page_size: 25,
+              sort: params.sort,
+              order: params.order,
             },
           },
         }),
@@ -152,7 +167,11 @@ export function useSetGymStatus(id: string) {
 export function useInviteOwner(id: string) {
   const done = useInvalidateGym(id);
   return useMutation({
-    mutationFn: async (body: { full_name: string; email: string }) =>
+    mutationFn: async (body: {
+      full_name: string;
+      email: string;
+      phone: string;
+    }) =>
       unwrap(
         await api.POST("/api/v1/platform/gyms/{gym_id}/owner-invitations", {
           params: { path: { gym_id: id } },
@@ -216,5 +235,75 @@ export function useRemoveGymLogo(id: string) {
         }),
       ),
     onSuccess: done,
+  });
+}
+
+/** Web address rules shared with the API: lowercase letters/digits, single - or _ between words. */
+export const SLUG_PATTERN = /^[a-z0-9]+([_-][a-z0-9]+)*$/;
+
+/** Typing-friendly clean-up: lowercase, spaces become "-", anything else not allowed is dropped. */
+export function cleanSlugInput(value: string): string {
+  return value
+    .toLowerCase()
+    .replace(/\s+/g, "-")
+    .replace(/[^a-z0-9_-]/g, "")
+    .slice(0, 63);
+}
+
+function useDebounced<T>(value: T, ms: number): T {
+  const [debounced, setDebounced] = useState(value);
+  useEffect(() => {
+    const t = setTimeout(() => setDebounced(value), ms);
+    return () => clearTimeout(t);
+  }, [value, ms]);
+  return debounced;
+}
+
+/** Live "is this web address free?" check (debounced). Skipped until the value looks valid. */
+export function useSlugCheck(slug: string, excludeGymId?: string) {
+  const value = useDebounced(slug.trim(), 400);
+  const enabled = value.length >= 2 && SLUG_PATTERN.test(value);
+  const query = useQuery({
+    queryKey: ["platform", "slug-check", value, excludeGymId ?? null],
+    enabled,
+    staleTime: 10_000,
+    queryFn: async () =>
+      unwrap(
+        await api.GET("/api/v1/platform/gyms/slug-check", {
+          params: {
+            query: { slug: value, exclude_gym_id: excludeGymId ?? null },
+          },
+        }),
+      ),
+  });
+  const settled = value === slug.trim();
+  return {
+    checking: enabled && (!settled || query.isFetching),
+    available: enabled && settled ? query.data?.available : undefined,
+    message: enabled && settled ? query.data?.message : undefined,
+  };
+}
+
+/** Re-send an owner invitation with a fresh link (optionally to a corrected email). */
+export function useResendOwnerInvitation(gymId: string) {
+  const done = useInvalidateGym(gymId);
+  return useMutation({
+    mutationFn: async ({
+      invitationId,
+      email,
+    }: {
+      invitationId: string;
+      email?: string;
+    }) =>
+      unwrap(
+        await api.POST(
+          "/api/v1/platform/gyms/{gym_id}/owner-invitations/{invitation_id}/resend",
+          {
+            params: { path: { gym_id: gymId, invitation_id: invitationId } },
+            body: { email: email || null },
+          },
+        ),
+      ),
+    onSuccess: () => done(),
   });
 }

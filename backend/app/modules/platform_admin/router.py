@@ -1,5 +1,6 @@
 """/platform endpoints. Every route requires a platform-scope token (``platform_admin`` guard)."""
 
+import re
 import uuid
 from datetime import datetime
 from typing import Annotated, Any, Literal
@@ -25,7 +26,8 @@ Admin = Annotated[RequestContext, Depends(platform_admin)]
 Res = Annotated[Resources, Depends(get_resources)]
 
 GymStatusLiteral = Literal["trial", "active", "past_due", "suspended", "expired", "closed"]
-SLUG = r"^[a-z0-9]+(-[a-z0-9]+)*$"
+# Lowercase letters and digits, words joined by single "-" or "_" (no spaces or other symbols).
+SLUG = r"^[a-z0-9]+([_-][a-z0-9]+)*$"
 
 
 def _phone(v: str | None) -> str | None:
@@ -43,26 +45,47 @@ def _phone(v: str | None) -> str | None:
 class OwnerIn(StrictModel):
     full_name: str = Field(min_length=1, max_length=120)
     email: EmailStr
+    phone: str = Field(min_length=1, max_length=20)
+
+    @field_validator("phone")
+    @classmethod
+    def _owner_phone(cls, v: str) -> str:
+        normalized = _phone(v)
+        if normalized is None:
+            raise ValueError("Enter the owner's phone number")
+        return normalized
 
 
 class GymCreate(StrictModel):
     name: str = Field(min_length=2, max_length=120)
     slug: str | None = Field(default=None, min_length=2, max_length=63, pattern=SLUG)
-    legal_name: str | None = Field(default=None, max_length=200)
+    legal_name: str = Field(min_length=2, max_length=200)
     timezone: TimeZone = "Asia/Kolkata"
     country: str = Field(default="IN", pattern=r"^[A-Z]{2}$")
     currency: str = Field(default="INR", pattern=r"^[A-Z]{3}$")
-    contact_email: EmailStr | None = None
-    contact_phone: str | None = None
+    contact_name: str = Field(min_length=1, max_length=120)
+    contact_email: EmailStr
+    contact_phone: str = Field(min_length=1, max_length=20)
     owner: OwnerIn
-    plan_id: uuid.UUID | None = Field(default=None, description="SaaS plan to subscribe to")
+    plan_id: uuid.UUID = Field(description="SaaS plan to subscribe to")
     price_id: uuid.UUID | None = None
     start_trial: bool = True
 
     @field_validator("contact_phone")
     @classmethod
-    def _contact_phone(cls, v: str | None) -> str | None:
-        return _phone(v)
+    def _contact_phone(cls, v: str) -> str:
+        normalized = _phone(v)
+        if normalized is None:
+            raise ValueError("Enter the contact phone number")
+        return normalized
+
+    @field_validator("name", "legal_name", "contact_name")
+    @classmethod
+    def _trimmed(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("This field is required")
+        return v
 
 
 class GymUpdate(StrictModel):
@@ -72,6 +95,7 @@ class GymUpdate(StrictModel):
     timezone: TimeZone | None = None
     country: str | None = Field(default=None, pattern=r"^[A-Z]{2}$")
     currency: str | None = Field(default=None, pattern=r"^[A-Z]{3}$")
+    contact_name: str | None = Field(default=None, max_length=120)
     contact_email: EmailStr | None = None
     contact_phone: str | None = None
     brand_color: str | None = Field(default=None, pattern=r"^#[0-9a-fA-F]{6}$")
@@ -109,6 +133,7 @@ class GymOut(BaseModel):
     timezone: str
     country: str
     currency: str
+    contact_name: str | None = None
     contact_email: str | None
     contact_phone: str | None
     created_at: datetime
@@ -120,6 +145,11 @@ class GymOut(BaseModel):
     branch_count: int
     plan_name: str | None
     subscription_status: str | None
+    plan_started_at: datetime | None = None
+    plan_ends_at: datetime | None = None
+    online_users: int = Field(
+        default=0, description="Owners/staff signed in and active in the last 20 minutes"
+    )
 
 
 def _gym_out(s: GymSummary) -> GymOut:
@@ -135,6 +165,7 @@ def _gym_out(s: GymSummary) -> GymOut:
         timezone=g.timezone,
         country=g.country,
         currency=g.currency,
+        contact_name=g.contact_name,
         contact_email=g.contact_email,
         contact_phone=g.contact_phone,
         created_at=g.created_at,
@@ -146,6 +177,9 @@ def _gym_out(s: GymSummary) -> GymOut:
         branch_count=s.branches,
         plan_name=s.plan_name,
         subscription_status=s.subscription_status,
+        plan_started_at=s.plan_started_at,
+        plan_ends_at=s.plan_ends_at,
+        online_users=s.online_users,
     )
 
 
@@ -169,6 +203,7 @@ class InvitationBrief(BaseModel):
     id: uuid.UUID
     email: str
     full_name: str
+    phone: str | None = None
     expires_at: datetime
     created_at: datetime
 
@@ -244,6 +279,7 @@ def _inv(i: Invitation) -> InvitationBrief:
         id=i.id,
         email=i.email,
         full_name=i.full_name,
+        phone=i.phone,
         expires_at=i.expires_at,
         created_at=i.created_at,
     )
@@ -284,11 +320,47 @@ async def list_gyms(
     status_filter: Annotated[GymStatusLiteral | None, Query(alias="status")] = None,
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 25,
+    sort: Annotated[
+        Literal[
+            "created_at", "name", "status", "owner", "plan", "plan_ends_at", "members", "online"
+        ],
+        Query(),
+    ] = "created_at",
+    order: Annotated[Literal["asc", "desc"], Query()] = "desc",
 ) -> Page[GymOut]:
     rows, total = await PlatformService(res).list_gyms(
-        q=q, status=status_filter, page=page, page_size=page_size
+        q=q, status=status_filter, page=page, page_size=page_size, sort=sort, order=order
     )
     return Page(items=[_gym_out(r) for r in rows], page=page, page_size=page_size, total=total)
+
+
+class SlugCheckOut(BaseModel):
+    slug: str
+    available: bool
+    message: str
+
+
+@router.get("/gyms/slug-check", response_model=SlugCheckOut)
+async def check_slug(
+    _: Admin,
+    res: Res,
+    slug: Annotated[str, Query(min_length=1, max_length=63)],
+    exclude_gym_id: uuid.UUID | None = None,
+) -> SlugCheckOut:
+    """Whether a web address is valid and free (for the registration and edit forms)."""
+    slug = slug.strip()
+    if len(slug) < 2 or not re.fullmatch(SLUG, slug):
+        return SlugCheckOut(
+            slug=slug,
+            available=False,
+            message="Use lowercase letters, numbers, and single - or _ between words",
+        )
+    taken = await PlatformService(res).slug_taken(slug, exclude_gym_id=exclude_gym_id)
+    return SlugCheckOut(
+        slug=slug,
+        available=not taken,
+        message="This web address is taken. Choose another." if taken else "Available",
+    )
 
 
 @router.post("/gyms", response_model=OnboardOut, status_code=status.HTTP_201_CREATED)
@@ -303,10 +375,12 @@ async def create_gym(
         country=body.country,
         currency=body.currency,
         legal_name=body.legal_name,
-        contact_email=str(body.contact_email).lower() if body.contact_email else None,
+        contact_name=body.contact_name,
+        contact_email=str(body.contact_email).lower(),
         contact_phone=body.contact_phone,
         owner_name=body.owner.full_name,
         owner_email=str(body.owner.email).lower(),
+        owner_phone=body.owner.phone,
         plan_id=body.plan_id,
         price_id=body.price_id,
         start_trial=body.start_trial,
@@ -423,7 +497,33 @@ async def invite_owner(
     gym_id: uuid.UUID, body: OwnerIn, ctx: Admin, res: Res, background: BackgroundTasks
 ) -> InvitationBrief:
     inv, mail = await PlatformService(res).invite_owner(
-        ctx, gym_id, email=str(body.email).lower(), full_name=body.full_name
+        ctx, gym_id, email=str(body.email).lower(), full_name=body.full_name, phone=body.phone
+    )
+    background.add_task(send_safely, res.email, mail)
+    return _inv(inv)
+
+
+class ResendInvitation(StrictModel):
+    email: EmailStr | None = Field(
+        default=None, description="Send to this address instead (if the old one isn't reachable)"
+    )
+
+
+@router.post(
+    "/gyms/{gym_id}/owner-invitations/{invitation_id}/resend",
+    response_model=InvitationBrief,
+    status_code=status.HTTP_201_CREATED,
+)
+async def resend_owner_invitation(
+    gym_id: uuid.UUID,
+    invitation_id: uuid.UUID,
+    body: ResendInvitation,
+    ctx: Admin,
+    res: Res,
+    background: BackgroundTasks,
+) -> InvitationBrief:
+    inv, mail = await PlatformService(res).resend_owner_invitation(
+        ctx, gym_id, invitation_id, email=str(body.email) if body.email else None
     )
     background.add_task(send_safely, res.email, mail)
     return _inv(inv)

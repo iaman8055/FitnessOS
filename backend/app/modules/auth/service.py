@@ -19,6 +19,7 @@ from app.core.clock import utcnow
 from app.core.errors import AppError, ForbiddenError, NotFoundError, UnauthenticatedError
 from app.core.identifiers import classify_identifier
 from app.core.resources import Resources
+from app.integrations.email import templates as email_tpl
 from app.integrations.email.base import OutgoingEmail
 from app.modules.audit import service as audit
 from app.modules.auth.models import (
@@ -613,6 +614,21 @@ class AuthService:
                 f"Use this link to choose a new password. It works once and expires in "
                 f"{minutes} minutes:\n\n{link}\n\n"
                 "If you didn't ask for this, ignore this email; your password stays the same.\n"
+            ),
+            html=email_tpl.layout(
+                title="Reset your password",
+                preheader=f"This link works once and expires in {minutes} minutes.",
+                body=(
+                    email_tpl.paragraph(f"Hi {user.full_name},")
+                    + email_tpl.paragraph(
+                        f"Use the button below to choose a new password. It works once and "
+                        f"expires in {minutes} minutes."
+                    )
+                    + email_tpl.button("Choose a new password", link)
+                ),
+                footer=(
+                    "If you didn't ask for this, ignore this email. Your password stays the same."
+                ),
             ),
         )
 

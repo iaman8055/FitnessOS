@@ -19,8 +19,9 @@ platform suspended or closed it. Changing plan takes effect immediately; there i
 import calendar
 import uuid
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import structlog
 from sqlalchemy import func, select, text
@@ -69,6 +70,14 @@ def add_months(value: datetime, months: int) -> datetime:
 
 def period_end(start: datetime, interval: str) -> datetime:
     return add_months(start, _MONTHS[interval])
+
+
+def billing_dates(start: datetime, end: datetime, tz: str) -> tuple[date, date]:
+    """First and last (inclusive) calendar day of a billing period, in the gym's time zone."""
+    zone = ZoneInfo(tz)
+    first = start.astimezone(zone).date()
+    last = end.astimezone(zone).date() - timedelta(days=1)
+    return first, max(first, last)
 
 
 @dataclass
@@ -147,6 +156,9 @@ class SubscriptionService:
     ) -> PlatformInvoice:
         gym = await s.get_one(Gym, sub.gym_id)
         plan = await s.get_one(SaasPlan, sub.plan_id)
+        # Billing dates are the gym's calendar days: a period that starts at 00:30 IST on 7 Dec
+        # is 7 Dec, not the UTC date (6 Dec). The end is inclusive (7 Dec to 6 Jan).
+        first_day, last_day = billing_dates(start, end, gym.timezone)
         seq = await s.scalar(text("SELECT nextval('platform_invoice_number_seq')"))
         tax_bp = self.settings.platform_tax_rate_bp
         subtotal = price.amount_minor
@@ -165,7 +177,7 @@ class SubscriptionService:
             line_items=[
                 {
                     "description": f"FitnessOS {plan.name} ({price.billing_interval}ly), "
-                    f"{start.date().isoformat()} to {end.date().isoformat()}",
+                    f"{first_day.isoformat()} to {last_day.isoformat()}",
                     "quantity": 1,
                     "unit_amount_minor": subtotal,
                     "amount_minor": subtotal,
@@ -177,8 +189,8 @@ class SubscriptionService:
                 "email": gym.contact_email,
                 "country": gym.country,
             },
-            period_start=start.date(),
-            period_end=end.date(),
+            period_start=first_day,
+            period_end=last_day,
             issued_at=now,
             due_at=now + timedelta(days=self.settings.invoice_due_days),
             created_by=actor,

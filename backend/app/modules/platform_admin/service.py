@@ -5,7 +5,7 @@ still applies and each change is audited inside the affected gym."""
 import re
 import uuid
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import Select, and_, func, or_, select, true
@@ -22,7 +22,7 @@ from app.core.resources import Resources
 from app.integrations.email.base import OutgoingEmail
 from app.modules.audit import service as audit
 from app.modules.audit.models import AuditLog
-from app.modules.auth.models import TokenScope, User
+from app.modules.auth.models import AuthSession, TokenScope, User
 from app.modules.auth.service import AuthService, Target, TokenBundle
 from app.modules.invitations.models import Invitation, InvitationStatus
 from app.modules.invitations.service import InvitationService
@@ -54,6 +54,17 @@ class GymSummary:
     branches: int
     plan_name: str | None = None
     subscription_status: str | None = None
+    plan_started_at: datetime | None = None
+    plan_ends_at: datetime | None = None
+    online_users: int = 0
+
+
+# A gym counts as "online" while an owner or staff member has a live session that was used
+# recently (access tokens last 15 minutes and are refreshed while the app is open).
+ONLINE_WINDOW = timedelta(minutes=20)
+
+# Sortable columns of the gyms list (API value -> SQL expression, chosen in _summary_query).
+SORT_KEYS = ("created_at", "name", "status", "owner", "plan", "plan_ends_at", "members", "online")
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,11 +142,42 @@ class PlatformService:
                 GymSubscription.gym_id.label("gym_id"),
                 SaasPlan.name.label("plan_name"),
                 GymSubscription.status.label("status"),
+                GymSubscription.created_at.label("started_at"),
+                func.coalesce(
+                    GymSubscription.current_period_end, GymSubscription.trial_ends_at
+                ).label("ends_at"),
             )
             .join(SaasPlan, SaasPlan.id == GymSubscription.plan_id)
             .where(GymSubscription.status.in_(OPEN_STATUSES))
             .subquery()
         )
+        now = utcnow()
+        online = (
+            select(
+                AuthSession.gym_id.label("gym_id"),
+                func.count(func.distinct(AuthSession.user_id)).label("users"),
+            )
+            .join(GymUser, GymUser.id == AuthSession.gym_user_id)
+            .where(
+                AuthSession.revoked_at.is_(None),
+                AuthSession.support_session_id.is_(None),
+                AuthSession.expires_at > now,
+                AuthSession.last_used_at > now - ONLINE_WINDOW,
+                GymUser.kind.in_((GymUserKind.OWNER, GymUserKind.STAFF)),
+            )
+            .group_by(AuthSession.gym_id)
+            .subquery()
+        )
+        self._sort_columns = {
+            "created_at": Gym.created_at,
+            "name": func.lower(Gym.name),
+            "status": Gym.status,
+            "owner": func.lower(owner.c.full_name),
+            "plan": func.lower(subscription.c.plan_name),
+            "plan_ends_at": subscription.c.ends_at,
+            "members": func.coalesce(counts.c.members, 0),
+            "online": func.coalesce(online.c.users, 0),
+        }
         return (
             select(
                 Gym,
@@ -147,6 +189,9 @@ class PlatformService:
                 func.coalesce(branches.c.branches, 0),
                 subscription.c.plan_name,
                 subscription.c.status,
+                subscription.c.started_at,
+                subscription.c.ends_at,
+                func.coalesce(online.c.users, 0),
             )
             # Explicit left side: SQLAlchemy 2.1 won't guess it next to the LATERAL subquery.
             .select_from(Gym)
@@ -154,17 +199,37 @@ class PlatformService:
             .outerjoin(counts, counts.c.gym_id == Gym.id)
             .outerjoin(branches, branches.c.gym_id == Gym.id)
             .outerjoin(subscription, subscription.c.gym_id == Gym.id)
+            .outerjoin(online, online.c.gym_id == Gym.id)
         )
 
     @staticmethod
     def _to_summary(row: Any) -> GymSummary:
-        gym, owner_name, owner_email, members, staff, trainers, branch_count, plan, sub = row
+        (gym, owner_name, owner_email, members, staff, trainers, branch_count, plan, sub) = row[:9]
+        started, ends, online = row[9:12]
         return GymSummary(
-            gym, owner_name, owner_email, members, staff, trainers, branch_count, plan, sub
+            gym,
+            owner_name,
+            owner_email,
+            members,
+            staff,
+            trainers,
+            branch_count,
+            plan,
+            sub,
+            plan_started_at=started,
+            plan_ends_at=ends,
+            online_users=int(online or 0),
         )
 
     async def list_gyms(
-        self, *, q: str | None, status: str | None, page: int, page_size: int
+        self,
+        *,
+        q: str | None,
+        status: str | None,
+        page: int,
+        page_size: int,
+        sort: str = "created_at",
+        order: str = "desc",
     ) -> tuple[list[GymSummary], int]:
         query = self._summary_query()
         filters = []
@@ -184,11 +249,16 @@ class PlatformService:
         async with self.res.platform_db.global_transaction() as s:
             total = await s.scalar(select(func.count()).select_from(Gym).where(*filters))
             rows = await s.execute(
-                query.order_by(Gym.created_at.desc())
+                query.order_by(*self._order_by(sort, order))
                 .limit(page_size)
                 .offset((page - 1) * page_size)
             )
             return [self._to_summary(r) for r in rows.all()], int(total or 0)
+
+    def _order_by(self, sort: str, order: str) -> list[Any]:
+        column = self._sort_columns.get(sort, Gym.created_at)
+        primary = column.desc().nulls_last() if order == "desc" else column.asc().nulls_last()
+        return [primary, Gym.created_at.desc()]  # stable tie-break
 
     async def get_gym(self, gym_id: uuid.UUID) -> GymDetail:
         async with self.res.platform_db.global_transaction() as s:
@@ -341,6 +411,8 @@ class PlatformService:
         contact_phone: str | None,
         owner_name: str,
         owner_email: str,
+        contact_name: str | None = None,
+        owner_phone: str | None = None,
         plan_id: uuid.UUID | None = None,
         price_id: uuid.UUID | None = None,
         start_trial: bool = True,
@@ -349,6 +421,7 @@ class PlatformService:
         holder: dict[str, Any] = {}
 
         async def hook(s: AsyncSession, gym: Gym) -> None:
+            gym.contact_name = contact_name
             role = await tenants.system_role(s, gym.id, RoleTemplate.OWNER)
             assert role is not None
             inv, mail = await InvitationService(self.res).issue_in_session(
@@ -356,6 +429,7 @@ class PlatformService:
                 gym,
                 email=owner_email,
                 full_name=owner_name,
+                phone=owner_phone,
                 kind=GymUserKind.OWNER,
                 role=role,
                 invited_by=ctx.user_id,
@@ -408,7 +482,9 @@ class PlatformService:
             if "slug" in changes and changes["slug"] != gym.slug:
                 taken = await s.scalar(select(Gym.id).where(Gym.slug == changes["slug"]))
                 if taken:
-                    raise ConflictError("This web address is taken", code="DUPLICATE")
+                    raise ValidationFailedError(
+                        "This web address is taken. Choose another.", field="slug", code="DUPLICATE"
+                    )
             for key, value in changes.items():
                 setattr(gym, key, value)
             if settings_patch is not None:
@@ -475,8 +551,21 @@ class PlatformService:
         # Every cached context for the gym is now stale → enforcement is immediate.
         await AuthzCache(self.res).bump_gym(gym_id)
 
+    async def slug_taken(self, slug: str, *, exclude_gym_id: uuid.UUID | None = None) -> bool:
+        async with self.res.platform_db.global_transaction() as s:
+            query = select(Gym.id).where(Gym.slug == slug)
+            if exclude_gym_id is not None:
+                query = query.where(Gym.id != exclude_gym_id)
+            return (await s.scalar(query)) is not None
+
     async def invite_owner(
-        self, ctx: RequestContext, gym_id: uuid.UUID, *, email: str, full_name: str
+        self,
+        ctx: RequestContext,
+        gym_id: uuid.UUID,
+        *,
+        email: str,
+        full_name: str,
+        phone: str | None = None,
     ) -> tuple[Invitation, OutgoingEmail]:
         async with self.res.db.tenant_transaction(gym_id) as s:
             gym = await s.get(Gym, gym_id)
@@ -501,6 +590,7 @@ class PlatformService:
                 gym,
                 email=email,
                 full_name=full_name,
+                phone=phone,
                 kind=GymUserKind.OWNER,
                 role=role,
                 invited_by=ctx.user_id,
@@ -513,6 +603,54 @@ class PlatformService:
                 actor_user_id=ctx.user_id,
                 entity_type="invitation",
                 entity_id=inv.id,
+                ip=ctx.ip,
+            )
+        return inv, mail
+
+    async def resend_owner_invitation(
+        self,
+        ctx: RequestContext,
+        gym_id: uuid.UUID,
+        invitation_id: uuid.UUID,
+        *,
+        email: str | None = None,
+    ) -> tuple[Invitation, OutgoingEmail]:
+        """Send the owner invitation again with a fresh link, to the registered owner (same name
+        and phone), optionally at a corrected email. The previous link stops working."""
+        async with self.res.db.tenant_transaction(gym_id) as s:
+            gym = await s.get(Gym, gym_id)
+            old = await s.get(Invitation, invitation_id, with_for_update=True)
+            if gym is None or old is None or old.gym_id != gym_id or old.kind != GymUserKind.OWNER:
+                raise NotFoundError("Invitation not found")
+            if old.status == InvitationStatus.ACCEPTED:
+                raise ConflictError(
+                    "The owner has already accepted this invitation", code="ALREADY_ACCEPTED"
+                )
+            target = (email or old.email).lower()
+            if old.status == InvitationStatus.PENDING:
+                old.status, old.revoked_at = InvitationStatus.REVOKED, utcnow()
+                await s.flush()
+            role = await tenants.system_role(s, gym_id, RoleTemplate.OWNER)
+            assert role is not None
+            inv, mail = await InvitationService(self.res).issue_in_session(
+                s,
+                gym,
+                email=target,
+                full_name=old.full_name,
+                phone=old.phone,
+                kind=GymUserKind.OWNER,
+                role=role,
+                invited_by=ctx.user_id,
+                ip=ctx.ip,
+            )
+            await audit.record(
+                s,
+                "platform.owner_invitation_resent",
+                gym_id=gym_id,
+                actor_user_id=ctx.user_id,
+                entity_type="invitation",
+                entity_id=inv.id,
+                changes={"email_changed": target != old.email.lower()},
                 ip=ctx.ip,
             )
         return inv, mail

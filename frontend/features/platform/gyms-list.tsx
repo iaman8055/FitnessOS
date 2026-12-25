@@ -4,17 +4,24 @@ import { Building2, Plus, Search } from "lucide-react";
 import Link from "next/link";
 import { useDeferredValue, useState } from "react";
 
-import { PageHeader, Pagination, Table, Td, Th } from "@/components/data/data";
+import {
+  PageHeader,
+  Pagination,
+  SortTh,
+  Table,
+  Td,
+  Th,
+} from "@/components/data/data";
 import { EmptyState } from "@/components/states/empty-state";
+import { QuoteLoader } from "@/components/states/quote-loader";
 import { ErrorState } from "@/components/states/error-state";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Select } from "@/components/ui/controls";
 import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
 import { formatDate, humanize, statusTone } from "@/lib/format";
 
-import { useGyms, type GymStatus } from "./api";
+import { useGyms, type GymSort, type GymStatus } from "./api";
 
 const STATUSES: GymStatus[] = [
   "active",
@@ -29,11 +36,25 @@ export function GymsList() {
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState<GymStatus | "">("");
   const [page, setPage] = useState(1);
+  const [sort, setSort] = useState<{ key: GymSort; order: "asc" | "desc" }>({
+    key: "created_at",
+    order: "desc",
+  });
+  const sortProps = {
+    sort: sort.key,
+    order: sort.order,
+    onSort: (key: GymSort, order: "asc" | "desc") => {
+      setSort({ key, order });
+      setPage(1);
+    },
+  };
   const q = useDeferredValue(search.trim().length >= 2 ? search.trim() : "");
   const { data, error, isPending, refetch, isFetching } = useGyms({
     q,
     status: status || undefined,
     page,
+    sort: sort.key,
+    order: sort.order,
   });
 
   return (
@@ -49,8 +70,18 @@ export function GymsList() {
           </Button>
         }
       />
+      <p className="flex items-center gap-2 text-xs text-text-muted">
+        <OnlineDot users={1} /> Signed in now (an owner or staff member used the
+        dashboard in the last 20 minutes)
+      </p>
       <div className="flex flex-col gap-3 sm:flex-row">
         <div className="relative flex-1">
+          {isFetching && !isPending && (
+            <span className="pointer-events-none absolute right-3 top-1/2 flex -translate-y-1/2 items-center gap-1.5 text-xs font-medium text-text-muted">
+              <span className="size-3 animate-spin rounded-full border-2 border-lime border-t-transparent" />
+              Searching…
+            </span>
+          )}
           <Search
             aria-hidden
             className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-text-muted"
@@ -86,11 +117,7 @@ export function GymsList() {
       </div>
 
       {isPending ? (
-        <div className="space-y-2" aria-busy="true">
-          {Array.from({ length: 6 }, (_, i) => (
-            <Skeleton key={i} className="h-14 w-full" />
-          ))}
-        </div>
+        <QuoteLoader label={q ? "Searching gyms" : "Loading gyms"} />
       ) : error ? (
         <ErrorState
           error={error}
@@ -112,26 +139,47 @@ export function GymsList() {
           <Table aria-busy={isFetching}>
             <thead>
               <tr>
-                <Th>Gym</Th>
-                <Th>Owner</Th>
-                <Th className="text-right">Members</Th>
+                <SortTh label="Gym" sortKey="name" {...sortProps} />
+                <SortTh label="Owner" sortKey="owner" {...sortProps} />
+                <SortTh label="Plan" sortKey="plan" {...sortProps} />
+                <SortTh
+                  label="Plan ends"
+                  sortKey="plan_ends_at"
+                  firstOrder="asc"
+                  {...sortProps}
+                />
+                <SortTh
+                  label="Members"
+                  sortKey="members"
+                  firstOrder="desc"
+                  align="right"
+                  className="text-right"
+                  {...sortProps}
+                />
                 <Th className="text-right">Staff</Th>
-                <Th className="text-right">Branches</Th>
-                <Th>Status</Th>
-                <Th>Registered</Th>
+                <SortTh label="Status" sortKey="status" {...sortProps} />
+                <SortTh
+                  label="Registered"
+                  sortKey="created_at"
+                  firstOrder="desc"
+                  {...sortProps}
+                />
               </tr>
             </thead>
             <tbody>
               {data.items.map((g) => (
                 <tr key={g.id} className="hover:bg-surface-muted/50">
                   <Td>
-                    <Link
-                      href={`/platform/gyms/${g.id}`}
-                      className="font-medium hover:underline"
-                    >
-                      {g.name}
-                    </Link>
-                    <p className="text-xs text-text-muted">{g.slug}</p>
+                    <span className="flex items-center gap-2">
+                      <OnlineDot users={g.online_users} />
+                      <Link
+                        href={`/platform/gyms/${g.id}`}
+                        className="font-medium hover:underline"
+                      >
+                        {g.name}
+                      </Link>
+                    </span>
+                    <p className="pl-4 text-xs text-text-muted">{g.slug}</p>
                   </Td>
                   <Td>
                     {g.owner_name ? (
@@ -147,11 +195,36 @@ export function GymsList() {
                       </span>
                     )}
                   </Td>
+                  <Td>
+                    {g.plan_name ? (
+                      <>
+                        <p>{g.plan_name}</p>
+                        <p className="text-xs text-text-muted">
+                          {g.plan_started_at
+                            ? `Since ${formatDate(g.plan_started_at)}`
+                            : ""}
+                          {g.subscription_status === "trialing"
+                            ? " · trial"
+                            : ""}
+                        </p>
+                      </>
+                    ) : (
+                      <span className="text-text-muted">No plan</span>
+                    )}
+                  </Td>
+                  <Td
+                    className={
+                      planEndsSoon(g.plan_ends_at)
+                        ? "font-medium text-warning"
+                        : "text-text-muted"
+                    }
+                  >
+                    {g.plan_ends_at ? formatDate(g.plan_ends_at) : "—"}
+                  </Td>
                   <Td className="tabular text-right">{g.member_count}</Td>
                   <Td className="tabular text-right">
                     {g.staff_count + g.trainer_count}
                   </Td>
-                  <Td className="tabular text-right">{g.branch_count}</Td>
                   <Td>
                     <Badge tone={statusTone(g.status)}>
                       {humanize(g.status)}
@@ -173,5 +246,28 @@ export function GymsList() {
         </>
       )}
     </div>
+  );
+}
+
+/** Plan renews or ends within a week. */
+function planEndsSoon(iso: string | null | undefined): boolean {
+  if (!iso) return false;
+  const days = (new Date(iso).getTime() - Date.now()) / 86_400_000;
+  return days >= 0 && days <= 7;
+}
+
+function OnlineDot({ users }: { users: number }) {
+  if (users <= 0)
+    return <span aria-hidden className="inline-block size-2 shrink-0" />;
+  return (
+    <span
+      className="relative inline-flex size-2 shrink-0"
+      title={`${users} owner/staff signed in now`}
+      aria-label={`Online: ${users} signed in`}
+      role="img"
+    >
+      <span className="absolute inline-flex size-full animate-ping rounded-full bg-success opacity-60" />
+      <span className="relative inline-flex size-2 rounded-full bg-success" />
+    </span>
   );
 }

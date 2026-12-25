@@ -1,7 +1,15 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ArrowLeft, Building2, MailCheck, Palette } from "lucide-react";
+import {
+  ArrowLeft,
+  Building2,
+  CheckCircle2,
+  Loader2,
+  MailCheck,
+  Palette,
+  XCircle,
+} from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
@@ -27,44 +35,60 @@ import { formatMoney, INTERVAL_LABEL } from "@/lib/money";
 import { api, unwrap } from "@/lib/api/client";
 import { ApiError } from "@/lib/api/errors";
 
-import { uploadGymLogo, useCreateGym } from "./api";
+import { COUNTRIES, countryByCode, CURRENCIES, TIMEZONES } from "@/lib/regions";
+
+import {
+  cleanSlugInput,
+  SLUG_PATTERN,
+  uploadGymLogo,
+  useCreateGym,
+  useSlugCheck,
+} from "./api";
 import { BrandingPicker } from "./gym-branding";
 
-export const TIMEZONES = [
-  "Asia/Kolkata",
-  "Asia/Dubai",
-  "Asia/Singapore",
-  "Europe/London",
-  "America/New_York",
-  "UTC",
-];
+export { TIMEZONES };
 
 const slugify = (v: string) =>
   v
     .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
+    .replace(/[^a-z0-9_]+/g, "-")
+    .replace(/^[-_]+|[-_]+$/g, "")
     .slice(0, 63);
+
+const required = (what: string) =>
+  z.string().trim().min(1, `Enter the ${what}`);
+// Same rule as the API: optional +country code, then 7-15 digits (spaces and dashes allowed).
+const phone = (what: string) =>
+  required(what).refine(
+    (v) => /^\+?[0-9]{7,15}$/.test(v.replace(/[\s\-().]/g, "")),
+    `Enter a valid ${what}`,
+  );
 
 const schema = z.object({
   name: z.string().trim().min(2, "Enter the gym's name").max(120),
   slug: z
     .string()
     .trim()
-    .regex(
-      /^([a-z0-9]+(-[a-z0-9]+)*)?$/,
-      "Lowercase letters, numbers and single hyphens",
-    )
-    .max(63),
-  legal_name: z.string().trim().max(200),
+    .max(63)
+    .refine(
+      (v) => v === "" || (v.length >= 2 && SLUG_PATTERN.test(v)),
+      "Use lowercase letters and numbers, with single - or _ between words",
+    ),
+  legal_name: z
+    .string()
+    .trim()
+    .min(2, "Enter the registered legal name")
+    .max(200),
   timezone: z.string(),
-  country: z.string().regex(/^[A-Z]{2}$/, "Two-letter country code"),
-  currency: z.string().regex(/^[A-Z]{3}$/, "Three-letter currency code"),
-  contact_email: z.union([z.literal(""), z.email("Enter a valid email")]),
-  contact_phone: z.string().trim().max(20),
-  owner_name: z.string().trim().min(1, "Enter the owner's name").max(120),
+  country: z.string().regex(/^[A-Z]{2}$/, "Choose a country"),
+  currency: z.string().regex(/^[A-Z]{3}$/, "Choose a currency"),
+  contact_name: required("contact person's name").max(120),
+  contact_email: z.email("Enter a valid contact email"),
+  contact_phone: phone("contact phone number"),
+  owner_name: required("owner's name").max(120),
   owner_email: z.email("Enter the owner's email"),
-  plan_id: z.string(),
+  owner_phone: phone("owner's phone number"),
+  plan_id: z.string().min(1, "Choose a plan"),
   price_id: z.string(),
   start: z.enum(["trial", "now"]),
 });
@@ -115,6 +139,7 @@ export function GymCreateForm() {
     register,
     handleSubmit,
     setError,
+    setValue,
     control,
     formState: { errors },
   } = useForm<Values>({
@@ -126,16 +151,23 @@ export function GymCreateForm() {
       timezone: "Asia/Kolkata",
       country: "IN",
       currency: "INR",
+      contact_name: "",
       contact_email: "",
       contact_phone: "",
       owner_name: "",
       owner_email: "",
+      owner_phone: "",
       plan_id: "",
       price_id: "",
       start: "trial",
     },
   });
   const name = useWatch({ control, name: "name" });
+  const slugInput = useWatch({ control, name: "slug" });
+  const country = countryByCode(useWatch({ control, name: "country" }));
+  const effectiveSlug = slugInput.trim() || slugify(name);
+  const slugCheck = useSlugCheck(effectiveSlug);
+  const slugTaken = slugCheck.available === false;
   const planId = useWatch({ control, name: "plan_id" });
   const plans = usePlans();
   const activePlans = plans.data?.filter((p) => p.status === "active") ?? [];
@@ -143,18 +175,30 @@ export function GymCreateForm() {
 
   const onSubmit = handleSubmit((v) => {
     setFormError("");
+    if (slugTaken) {
+      setError("slug", {
+        message:
+          slugCheck.message ?? "This web address is taken. Choose another.",
+      });
+      return;
+    }
     create.mutate(
       {
         name: v.name,
         slug: v.slug || null,
-        legal_name: v.legal_name || null,
+        legal_name: v.legal_name,
         timezone: v.timezone,
         country: v.country,
         currency: v.currency,
-        contact_email: v.contact_email || null,
-        contact_phone: v.contact_phone || null,
-        owner: { full_name: v.owner_name, email: v.owner_email },
-        plan_id: v.plan_id || null,
+        contact_name: v.contact_name,
+        contact_email: v.contact_email,
+        contact_phone: v.contact_phone,
+        owner: {
+          full_name: v.owner_name,
+          email: v.owner_email,
+          phone: v.owner_phone,
+        },
+        plan_id: v.plan_id,
         price_id: v.price_id || null,
         start_trial: v.start === "trial",
       },
@@ -172,12 +216,15 @@ export function GymCreateForm() {
                 "timezone",
                 "country",
                 "currency",
+                "contact_name",
                 "contact_email",
                 "contact_phone",
+                "plan_id",
               ],
               {
                 "owner.email": "owner_email",
                 "owner.full_name": "owner_name",
+                "owner.phone": "owner_phone",
               },
             ),
           ),
@@ -260,22 +307,76 @@ export function GymCreateForm() {
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-2">
           <FormField
-            label="Gym name"
+            label="Gym name *"
             error={errors.name?.message}
             {...register("name")}
           />
           <FormField
-            label="Web address"
-            placeholder={slugify(name) || "iron-temple"}
-            hint={`Leave blank to use “${slugify(name) || "…"}”`}
-            error={errors.slug?.message}
-            {...register("slug")}
-          />
-          <FormField
-            label="Legal name (optional)"
+            label="Legal name *"
+            placeholder="As registered (e.g. Iron Temple Fitness Pvt Ltd)"
             error={errors.legal_name?.message}
             {...register("legal_name")}
           />
+          <div className="sm:col-span-2">
+            <FormField
+              label="Web address"
+              placeholder={slugify(name) || "iron-temple"}
+              autoComplete="off"
+              spellCheck={false}
+              error={
+                errors.slug?.message ??
+                (slugTaken ? slugCheck.message : undefined)
+              }
+              hint={
+                <SlugStatus
+                  slug={effectiveSlug}
+                  checking={slugCheck.checking}
+                  available={slugCheck.available}
+                  blank={!slugInput.trim()}
+                />
+              }
+              {...register("slug", {
+                onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+                  const cleaned = cleanSlugInput(e.target.value);
+                  if (cleaned !== e.target.value)
+                    setValue("slug", cleaned, { shouldValidate: true });
+                },
+              })}
+            />
+          </div>
+          <Field label="Country *" error={errors.country?.message}>
+            {(id, d) => (
+              <Select
+                id={id}
+                aria-describedby={d}
+                {...register("country", {
+                  onChange: (e: React.ChangeEvent<HTMLSelectElement>) => {
+                    const c = countryByCode(e.target.value);
+                    if (!c) return;
+                    setValue("currency", c.currency, { shouldValidate: true });
+                    setValue("timezone", c.timezone);
+                  },
+                })}
+              >
+                {COUNTRIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.name}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <Field label="Currency *" error={errors.currency?.message}>
+            {(id, d) => (
+              <Select id={id} aria-describedby={d} {...register("currency")}>
+                {CURRENCIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.label}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
           <Field label="Time zone" error={errors.timezone?.message}>
             {(id, d) => (
               <Select id={id} aria-describedby={d} {...register("timezone")}>
@@ -285,27 +386,34 @@ export function GymCreateForm() {
               </Select>
             )}
           </Field>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Contact person</CardTitle>
+          <CardDescription>
+            Who FitnessOS contacts about this gym (billing, support).
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="grid gap-4 sm:grid-cols-3">
           <FormField
-            label="Country"
-            maxLength={2}
-            error={errors.country?.message}
-            {...register("country")}
+            label="Contact name *"
+            autoComplete="off"
+            error={errors.contact_name?.message}
+            {...register("contact_name")}
           />
           <FormField
-            label="Currency"
-            maxLength={3}
-            error={errors.currency?.message}
-            {...register("currency")}
-          />
-          <FormField
-            label="Contact email (optional)"
+            label="Contact email *"
             type="email"
+            autoComplete="off"
             error={errors.contact_email?.message}
             {...register("contact_email")}
           />
           <FormField
-            label="Contact phone (optional)"
+            label="Contact phone *"
             type="tel"
+            placeholder={`${country?.dial ?? "+91"} 98765 43210`}
             error={errors.contact_phone?.message}
             {...register("contact_phone")}
           />
@@ -342,19 +450,27 @@ export function GymCreateForm() {
             set it.
           </CardDescription>
         </CardHeader>
-        <CardContent className="grid gap-4 sm:grid-cols-2">
+        <CardContent className="grid gap-4 sm:grid-cols-3">
           <FormField
-            label="Owner name"
+            label="Owner name *"
             autoComplete="off"
             error={errors.owner_name?.message}
             {...register("owner_name")}
           />
           <FormField
-            label="Owner email"
+            label="Owner email *"
             type="email"
             autoComplete="off"
             error={errors.owner_email?.message}
             {...register("owner_email")}
+          />
+          <FormField
+            label="Owner phone *"
+            type="tel"
+            autoComplete="off"
+            placeholder={`${country?.dial ?? "+91"} 98765 43210`}
+            error={errors.owner_phone?.message}
+            {...register("owner_phone")}
           />
         </CardContent>
       </Card>
@@ -363,15 +479,14 @@ export function GymCreateForm() {
         <CardHeader>
           <CardTitle>Plan</CardTitle>
           <CardDescription>
-            Optional. Without a plan the gym has no features until one is
-            assigned.
+            The plan decides which features the gym gets.
           </CardDescription>
         </CardHeader>
         <CardContent className="grid gap-4 sm:grid-cols-3">
-          <Field label="SaaS plan">
-            {(id) => (
-              <Select id={id} {...register("plan_id")}>
-                <option value="">No plan yet</option>
+          <Field label="SaaS plan *" error={errors.plan_id?.message}>
+            {(id, d) => (
+              <Select id={id} aria-describedby={d} {...register("plan_id")}>
+                <option value="">Choose a plan…</option>
                 {activePlans.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name}
@@ -417,10 +532,46 @@ export function GymCreateForm() {
         <Button variant="secondary" asChild>
           <Link href="/platform/gyms">Cancel</Link>
         </Button>
-        <Button type="submit" disabled={create.isPending}>
+        <Button type="submit" disabled={create.isPending || slugTaken}>
           {create.isPending ? "Registering…" : "Register gym and invite owner"}
         </Button>
       </div>
     </form>
   );
+}
+
+function SlugStatus({
+  slug,
+  checking,
+  available,
+  blank,
+}: {
+  slug: string;
+  checking: boolean;
+  available: boolean | undefined;
+  blank: boolean;
+}) {
+  if (!slug) return <>Lowercase letters, numbers, - and _ only.</>;
+  if (checking)
+    return (
+      <span className="inline-flex items-center gap-1">
+        <Loader2 aria-hidden className="size-3 animate-spin" /> Checking “{slug}
+        ”…
+      </span>
+    );
+  if (available)
+    return (
+      <span className="inline-flex items-center gap-1 font-medium text-success">
+        <CheckCircle2 aria-hidden className="size-3.5" /> “{slug}” is available
+        {blank ? " (made from the gym name)" : ""}
+      </span>
+    );
+  if (available === false)
+    return (
+      <span className="inline-flex items-center gap-1 font-medium text-danger">
+        <XCircle aria-hidden className="size-3.5" /> “{slug}” is taken. Choose
+        another.
+      </span>
+    );
+  return <>Lowercase letters, numbers, - and _ only.</>;
 }

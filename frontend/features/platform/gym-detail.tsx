@@ -6,6 +6,7 @@ import {
   LifeBuoy,
   Pencil,
   PlayCircle,
+  Send,
   UserPlus,
 } from "lucide-react";
 import Link from "next/link";
@@ -22,6 +23,7 @@ import {
   Th,
 } from "@/components/data/data";
 import { FormField } from "@/components/forms/form-field";
+import { QuoteLoader } from "@/components/states/quote-loader";
 import { ErrorState } from "@/components/states/error-state";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -35,7 +37,6 @@ import {
 } from "@/components/ui/card";
 import { Field, Select, Textarea } from "@/components/ui/controls";
 import { Dialog } from "@/components/ui/dialog";
-import { Skeleton } from "@/components/ui/skeleton";
 import { ApiError } from "@/lib/api/errors";
 import { useAuth } from "@/lib/auth/auth-provider";
 import {
@@ -47,11 +48,15 @@ import {
 } from "@/lib/format";
 
 import {
+  cleanSlugInput,
+  SLUG_PATTERN,
   startSupportSession,
   useActivity,
   useGym,
   useInviteOwner,
+  useResendOwnerInvitation,
   useSetGymStatus,
+  useSlugCheck,
   useUpdateGym,
   type GymDetail,
 } from "./api";
@@ -59,6 +64,7 @@ import { GymSubscriptionPanel } from "@/features/billing/gym-subscription-panel"
 
 import { GymBrandingCard } from "./gym-branding";
 import { TIMEZONES } from "./gym-create-form";
+import { COUNTRIES, countryByCode, CURRENCIES } from "@/lib/regions";
 
 function errorText(e: unknown): string {
   return e instanceof ApiError ? e.detail : "Something went wrong. Try again.";
@@ -71,17 +77,7 @@ export function GymDetailView({ gymId }: { gymId: string }) {
   >(null);
 
   if (isPending) {
-    return (
-      <div className="space-y-4" aria-busy="true">
-        <Skeleton className="h-8 w-64" />
-        <div className="grid gap-4 sm:grid-cols-4">
-          {Array.from({ length: 4 }, (_, i) => (
-            <Skeleton key={i} className="h-24" />
-          ))}
-        </div>
-        <Skeleton className="h-64" />
-      </div>
-    );
+    return <QuoteLoader label="Loading gym" className="min-h-96" />;
   }
   if (error) {
     return (
@@ -164,7 +160,11 @@ export function GymDetailView({ gymId }: { gymId: string }) {
               items={[
                 ["Legal name", gym.legal_name],
                 ["Time zone", gym.timezone],
-                ["Country / currency", `${gym.country} · ${gym.currency}`],
+                [
+                  "Country / currency",
+                  `${countryByCode(gym.country)?.name ?? gym.country} · ${gym.currency}`,
+                ],
+                ["Contact name", gym.contact_name],
                 ["Contact email", gym.contact_email],
                 ["Contact phone", gym.contact_phone],
                 ["Date format", gym.settings.date_format],
@@ -181,13 +181,16 @@ export function GymDetailView({ gymId }: { gymId: string }) {
                 People with full access to this gym.
               </CardDescription>
             </div>
-            <Button
-              size="sm"
-              variant="secondary"
-              onClick={() => setDialog("owner")}
-            >
-              <UserPlus aria-hidden /> Invite owner
-            </Button>
+            {gym.pending_owner_invitations.length === 0 && (
+              <Button
+                size="sm"
+                variant="secondary"
+                onClick={() => setDialog("owner")}
+              >
+                <UserPlus aria-hidden />{" "}
+                {gym.owners.length ? "Add another owner" : "Invite owner"}
+              </Button>
+            )}
           </CardHeader>
           <CardContent className="space-y-3">
             {gym.owners.length === 0 &&
@@ -224,17 +227,10 @@ export function GymDetailView({ gymId }: { gymId: string }) {
                     <p className="truncate font-medium">{i.full_name}</p>
                     <p className="truncate text-xs text-text-muted">
                       {i.email}
+                      {i.phone ? ` · ${i.phone}` : ""}
                     </p>
                   </div>
-                  <Badge
-                    tone={
-                      new Date(i.expires_at) < new Date() ? "warning" : "info"
-                    }
-                  >
-                    {new Date(i.expires_at) < new Date()
-                      ? "Invite expired"
-                      : "Invited"}
-                  </Badge>
+                  <PendingInviteActions gymId={gym.id} invitation={i} />
                 </li>
               ))}
             </ul>
@@ -315,6 +311,15 @@ export function GymDetailView({ gymId }: { gymId: string }) {
         open={dialog === "owner"}
         onClose={close}
         gymId={gymId}
+        defaults={
+          gym.owners.length === 0
+            ? {
+                full_name: gym.contact_name ?? gym.owner_name ?? "",
+                email: gym.contact_email ?? gym.owner_email ?? "",
+                phone: gym.contact_phone ?? "",
+              }
+            : undefined
+        }
       />
       <SupportDialog open={dialog === "support"} onClose={close} gym={gym} />
     </div>
@@ -334,7 +339,7 @@ function GymActivity({ gymId }: { gymId: string }) {
       </CardHeader>
       <CardContent className="space-y-3">
         {isPending ? (
-          <Skeleton className="h-40" />
+          <QuoteLoader label="Loading activity" className="min-h-48 border-0" />
         ) : error ? (
           <ErrorState error={error} title="Couldn't load activity" />
         ) : data.items.length === 0 ? (
@@ -391,8 +396,14 @@ function EditGymDialog({
   gym: GymDetail;
 }) {
   const update = useUpdateGym(gym.id);
+  const [slug, setSlug] = useState(gym.slug);
+  const slugCheck = useSlugCheck(slug, gym.id);
+  const slugInvalid =
+    slug.length > 0 && (slug.length < 2 || !SLUG_PATTERN.test(slug));
+  const slugTaken = slugCheck.available === false;
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (slugInvalid || slugTaken) return;
     const f = new FormData(e.currentTarget);
     const text = (k: string) => String(f.get(k) ?? "").trim();
     update.mutate(
@@ -401,6 +412,9 @@ function EditGymDialog({
         slug: text("slug"),
         legal_name: text("legal_name") || null,
         timezone: text("timezone"),
+        country: text("country"),
+        currency: text("currency"),
+        contact_name: text("contact_name") || null,
         contact_email: text("contact_email") || null,
         contact_phone: text("contact_phone") || null,
         settings: {
@@ -431,15 +445,65 @@ function EditGymDialog({
         <FormField
           label="Web address"
           name="slug"
-          defaultValue={gym.slug}
+          value={slug}
+          onChange={(e) => setSlug(cleanSlugInput(e.target.value))}
           required
-          pattern="[a-z0-9]+(-[a-z0-9]+)*"
+          autoComplete="off"
+          spellCheck={false}
+          error={
+            slugInvalid
+              ? "Use lowercase letters and numbers, with single - or _ between words"
+              : slugTaken
+                ? slugCheck.message
+                : undefined
+          }
+          hint={
+            slug === gym.slug
+              ? "Lowercase letters, numbers, - and _ only."
+              : slugCheck.checking
+                ? "Checking…"
+                : slugCheck.available
+                  ? `“${slug}” is available`
+                  : "Lowercase letters, numbers, - and _ only."
+          }
         />
         <FormField
           label="Legal name"
           name="legal_name"
           defaultValue={gym.legal_name ?? ""}
+          required
+          minLength={2}
         />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Country">
+            {(id) => (
+              <Select id={id} name="country" defaultValue={gym.country}>
+                {!countryByCode(gym.country) && (
+                  <option value={gym.country}>{gym.country}</option>
+                )}
+                {COUNTRIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.name}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+          <Field label="Currency">
+            {(id) => (
+              <Select id={id} name="currency" defaultValue={gym.currency}>
+                {!CURRENCIES.some((c) => c.code === gym.currency) && (
+                  <option value={gym.currency}>{gym.currency}</option>
+                )}
+                {CURRENCIES.map((c) => (
+                  <option key={c.code} value={c.code}>
+                    {c.label}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </Field>
+        </div>
         <Field label="Time zone">
           {(id) => (
             <Select id={id} name="timezone" defaultValue={gym.timezone}>
@@ -463,22 +527,33 @@ function EditGymDialog({
           )}
         </Field>
         <FormField
+          label="Contact name"
+          name="contact_name"
+          defaultValue={gym.contact_name ?? ""}
+          required
+        />
+        <FormField
           label="Contact email"
           name="contact_email"
           type="email"
           defaultValue={gym.contact_email ?? ""}
+          required
         />
         <FormField
           label="Contact phone"
           name="contact_phone"
           type="tel"
           defaultValue={gym.contact_phone ?? ""}
+          required
         />
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" disabled={update.isPending}>
+          <Button
+            type="submit"
+            disabled={update.isPending || slugInvalid || slugTaken}
+          >
             {update.isPending ? "Saving…" : "Save changes"}
           </Button>
         </div>
@@ -565,10 +640,13 @@ function InviteOwnerDialog({
   open,
   onClose,
   gymId,
+  defaults,
 }: {
   open: boolean;
   onClose: () => void;
   gymId: string;
+  /** The registered owner/contact, pre-filled so the invitation goes to them by default. */
+  defaults?: { full_name: string; email: string; phone: string };
 }) {
   const invite = useInviteOwner(gymId);
   return (
@@ -586,6 +664,7 @@ function InviteOwnerDialog({
             {
               full_name: String(f.get("full_name")).trim(),
               email: String(f.get("email")).trim(),
+              phone: String(f.get("phone")).trim(),
             },
             { onSuccess: onClose },
           );
@@ -593,8 +672,33 @@ function InviteOwnerDialog({
         className="space-y-4"
       >
         {invite.error && <Alert tone="danger">{errorText(invite.error)}</Alert>}
-        <FormField label="Full name" name="full_name" required />
-        <FormField label="Email" name="email" type="email" required />
+        {defaults && (
+          <p className="text-sm text-text-muted">
+            Filled in from the gym&apos;s registration. Change the email if the
+            owner can&apos;t reach that inbox.
+          </p>
+        )}
+        <FormField
+          label="Full name"
+          name="full_name"
+          defaultValue={defaults?.full_name}
+          required
+        />
+        <FormField
+          label="Email"
+          name="email"
+          type="email"
+          defaultValue={defaults?.email}
+          required
+        />
+        <FormField
+          label="Phone"
+          name="phone"
+          type="tel"
+          placeholder="+91 98765 43210"
+          defaultValue={defaults?.phone}
+          required
+        />
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
@@ -695,5 +799,91 @@ function SupportDialog({
         </div>
       </form>
     </Dialog>
+  );
+}
+
+function PendingInviteActions({
+  gymId,
+  invitation,
+}: {
+  gymId: string;
+  invitation: GymDetail["pending_owner_invitations"][number];
+}) {
+  const resend = useResendOwnerInvitation(gymId);
+  const [editing, setEditing] = useState(false);
+  const expired = new Date(invitation.expires_at) < new Date();
+  return (
+    <div className="flex shrink-0 flex-col items-end gap-1.5">
+      <Badge tone={expired ? "warning" : "info"}>
+        {expired
+          ? "Invite expired"
+          : `Invited ${formatRelative(invitation.created_at)}`}
+      </Badge>
+      <div className="flex gap-1">
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={resend.isPending}
+          onClick={() => resend.mutate({ invitationId: invitation.id })}
+        >
+          <Send aria-hidden /> {resend.isPending ? "Sending…" : "Resend"}
+        </Button>
+        <Button size="sm" variant="ghost" onClick={() => setEditing(true)}>
+          <Pencil aria-hidden /> Change email
+        </Button>
+      </div>
+      {resend.isSuccess && !editing && (
+        <p className="text-xs font-medium text-success">
+          Sent to {resend.data.email}
+        </p>
+      )}
+      {resend.error && !editing && (
+        <p className="text-xs text-danger">{errorText(resend.error)}</p>
+      )}
+      <Dialog
+        open={editing}
+        onClose={() => setEditing(false)}
+        title="Send the invitation to another email"
+        description={`For ${invitation.full_name}. The old link stops working.`}
+      >
+        <form
+          className="space-y-4"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const email = String(
+              new FormData(e.currentTarget).get("email"),
+            ).trim();
+            resend.mutate(
+              { invitationId: invitation.id, email },
+              { onSuccess: () => setEditing(false) },
+            );
+          }}
+        >
+          {resend.error && (
+            <Alert tone="danger">{errorText(resend.error)}</Alert>
+          )}
+          <FormField
+            label="New email"
+            name="email"
+            type="email"
+            defaultValue={invitation.email}
+            required
+            autoFocus
+          />
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => setEditing(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" disabled={resend.isPending}>
+              {resend.isPending ? "Sending…" : "Send invitation"}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
+    </div>
   );
 }
